@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict'
+import {Simulation} from './public/engine.js'
+
+function tick(sim,seconds){
+  for(let i=0;i<seconds*10;i++)sim.tick(100)
+}
+function verifyWorlds(sim){
+  for(const world of [sim.local,sim.guard]){
+    const s=world.stats
+    assert.equal(s.total,sim.sequence)
+    assert.equal(s.posted+s.verify+s.stopped+s.declined,s.total)
+    assert.equal(world.balances.reduce((a,b)=>a+b,0),sim.accounts*500000)
+    assert.equal(world.banks.reduce((a,b)=>a+b.valueIn,0),s.value)
+    assert.equal(world.banks.reduce((a,b)=>a+b.valueOut,0),s.value)
+    assert(world.balances.every(x=>x>=0))
+  }
+}
+function scenario(kind,options={}){
+  const sim=new Simulation({rate:10,fraud:0,...options})
+  const job=sim.inject(kind)
+  tick(sim,7)
+  assert(job.done)
+  verifyWorlds(sim)
+  return {sim,job,last:job.events[0]}
+}
+const {sim,job,last}=scenario('refund')
+assert.equal(job.events.length,10)
+assert.deepEqual(job.links[0].edges.map(x=>x.ratio),[.98,.95])
+assert.deepEqual([last.guard.score,last.guard.beforeReply,last.guard.band,last.guard.status,last.local.status],[32,'Medium','High','Stopped','Posted'])
+assert.equal(sim.local.stats.loss-sim.guard.stats.loss,5000)
+assert.equal(sim.guard.balances[last.from],500000)
+assert.equal(sim.guard.balances[last.to],500400)
+assert.equal(sim.local.balances[last.to],505400)
+assert.equal(sim.guard.profiles.get(last.to).credits.length,4)
+const late=scenario('late')
+const first=late.job.events[1]
+assert.equal(first.guard.status,'Posted')
+assert.equal(first.guard.prompted,false)
+assert(first.time<late.job.links[0].ready)
+assert(late.last.time>late.job.links[0].expires)
+assert.deepEqual([late.last.amount,late.last.guard.m,late.last.guard.score,late.last.guard.status,late.last.guard.match],[4900,88,46,'Verify',null])
+const canteen=scenario('merchant')
+assert.equal(canteen.last.guard.status,'Posted')
+assert.equal(canteen.job.links.length,0)
+assert.equal(scenario('takeover').last.guard.status,'Stopped')
+assert.equal(scenario('ring').job.links.length,1)
+assert.equal(scenario('refund',{online:false}).last.guard.status,'Posted')
+const outage=scenario('outage')
+assert.equal(outage.sim.online,false)
+assert.equal(outage.last.guard.status,'Posted')
+tick(outage.sim,8)
+assert(outage.sim.online)
+const surge=new Simulation({rate:100})
+surge.inject('surge')
+tick(surge,10)
+assert.equal(surge.sequence,50000)
+assert.equal(surge.target,100)
+verifyWorlds(surge)
+const large=new Simulation({banks:20,accounts:100000,rate:5000})
+tick(large,2)
+assert.equal(large.sequence,10000)
+assert.equal(large.rows().length,2000)
+assert.equal(large.rows()[0].id,10000)
+assert(large.rows().every(e=>e.source!==e.target))
+assert.equal(large.throughput,5000)
+verifyWorlds(large)
+large.playing=false
+tick(large,1)
+assert.equal(large.sequence,10000)
+const a=new Simulation({seed:27}),b=new Simulation({seed:27})
+tick(a,6);tick(b,6)
+assert.deepEqual(a.rows(),b.rows())
+console.log('Passed all seven scenarios, ledger conservation, pending and stopped payments, reproducibility, pause and 20-bank load.')
+
+import {Story} from './core/story.js'
+function walk(kind,reply){
+ const s=new Story(kind,1000)
+ const advance=()=>{
+  let max=20
+  while(s.automated){
+   if(--max===0)throw Error('Stalled replay')
+   s.r.tick(100)
+   s.advance()
+   assert(!('signal' in s.frames.customer))
+   assert(!JSON.stringify(s.frames).includes('edges'))
+   assert(!JSON.stringify(s.frames).includes('fraud'))
+  }
+ }
+ assert.equal(s.tap('refund'),false)
+ s.advance()
+ advance()
+ assert.equal(s.phase,'ready')
+ assert.equal(s.frames.bank.score,undefined)
+ assert.equal(s.r.count,3)
+ const n=s.r.sequence
+ assert(s.tap('pay'))
+ assert(!s.tap('pay'))
+ assert.equal(s.r.sequence,n)
+ advance()
+ if(kind==='timely'){
+  assert.equal(s.phase,'ask')
+  assert.equal(s.frames.bank.signal.age,1000)
+  assert.equal(s.frames.bank.first,'Medium')
+  assert.equal(s.frames.bank.score,32)
+  assert.equal(s.r.guard.balances[s.A],500000)
+  assert.equal(s.r.guard.balances[s.X],500400)
+  assert(s.tap(reply))
+  assert(!s.tap(reply))
+ }else assert(!s.frames.bank.reply)
+ assert.equal(s.phase,'done')
+ verifyWorlds(s.r)
+ return s
+}
+const early=walk('timely','refund')
+assert.equal(early.frames.bank.revision,2)
+assert.equal(early.frames.bank.final,'High')
+assert.equal(early.frames.customer.view,'stop')
+assert.deepEqual(early.result.change,{debit:0,credit:0})
+assert.equal(early.r.guard.balances[early.X],500400)
+assert.equal(early.r.guard.stats.matched,1)
+assert.equal(early.result.local.status,'Posted')
+assert.equal(walk('timely','send').result.guard.status,'Verify')
+assert.equal(walk('timely','cancel').result,undefined)
+const missed=walk('late')
+assert.equal(missed.result.guard.score,32)
+assert.equal(missed.result.guard.match,null)
+assert.equal(missed.result.guard.reply,null)
+assert.deepEqual(missed.result.change,{debit:5000,credit:5000})
+assert.equal(missed.link.ready,4000)
+assert.equal(missed.link.expires,59000)
+assert.equal(missed.onward.time,60000)
+assert.deepEqual([missed.onward.guard.m,missed.onward.guard.score,missed.onward.guard.status,missed.onward.guard.match],[88,46,'Verify',null])
+assert.deepEqual(missed.link.edges,early.link.edges)
+assert.equal(walk('offline').frames.bank.coverage,'offline')
+assert.equal(walk('merchant').result.guard.status,'Posted')
+console.log('Passed P-204 on-time and delayed, P-205, role boundaries, cancellation, duplicate taps, verification, local-only and canteen controls.')
+
+assert.equal(early.result.guard.match.target,early.X)
+assert.equal(early.result.guard.match.edges,undefined)
+assert.equal(early.r.guard.signals.get(early.Y).role,'destination')
+assert.equal(early.r.guard.signals.get(early.Z).role,'collector')
+assert.equal(early.link.edges.length,2)
+assert.equal(early.r.guard.stats.links,1)
+assert.equal(early.at(59000,()=>early.r.inspect(early.request)).match,null)
+console.log('Passed scoped indicators and exact expiry boundary.')

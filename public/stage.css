@@ -1,0 +1,8 @@
+nav a.judge{color:var(--teal)}
+@media(max-width:1300px){.header .brand span{display:none}.header{gap:10px}nav{gap:17px}}
+@media(max-width:1040px){.header .synthetic{display:none}nav a{gap:5px;font-size:.87rem}nav{gap:12px}}
+@media(max-width:930px){.header nav a .ico{display:none}.header nav{gap:10px}.header nav a{font-size:.82rem}.header .tools{gap:4px}}
+@media(max-width:815px){.header nav{justify-content:space-between}.header .brand span{display:block}}
+@media(max-width:630px){.header .brand span{display:none}}
+@media(max-width:420px){.header nav{gap:5px}.header nav a{font-size:.785rem;padding-inline:0}.header .btn#connect{font-size:.82rem;gap:5px;padding:8px;min-height:35px}}
+@media(max-width:356px){.header .btn#connect svg{display:none}.header nav a{font-size:.72rem}.header .brand{font-size:1.02rem}}
