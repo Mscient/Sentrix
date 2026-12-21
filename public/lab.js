@@ -153,8 +153,8 @@ function exportMenu(){
  <div class="exports">
  ${btn('Transaction log · CSV','csv','FileSpreadsheet','outline full')}
  ${btn('Simulation results · JSON','json','FileJson','outline full')}
- <a class="btn main full" href="./UPI-Guard-Lab.zip" download="UPI-Guard-Lab.zip">${icon('FolderCode')}Frontend source · ZIP</a></div>
- <p>The CSV contains up to 2,000 recent requests. JSON includes both sets of totals, configuration and the latest guided incidents. The ZIP includes the source, tests and a setup guide.</p>`)
+ <a class="btn main full" href="./UPI-Guard-Lab.zip" download="UPI-Guard-Lab.zip">${icon('FolderCode')}Original V3 source · ZIP</a></div>
+ <p>The CSV contains up to 2,000 recent requests. JSON includes both sets of totals, configuration and the latest guided incidents. The ZIP covers the original replay only. Get the trained-model edition from the <a href="https://github.com/Mscient/Sentrix" target="_blank" rel="noopener noreferrer">Sentrix repository</a>.</p>`)
 }
 function saveFile(kind){
  const r=state.run

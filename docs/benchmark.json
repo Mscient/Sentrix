@@ -1,0 +1,784 @@
+{
+  "generator": {
+    "attempts": 100000,
+    "accounts": 5000,
+    "days": 90,
+    "seed": 204,
+    "patterns": 143,
+    "bankAccounts": {
+      "A": 2198,
+      "B": 1653,
+      "C": 1149
+    },
+    "cohorts": {
+      "ordinary": 89026,
+      "refund": 3836,
+      "takeover": 1531,
+      "forward": 540,
+      "sale": 1276,
+      "collection": 3116,
+      "settlement": 540,
+      "impersonation": 135
+    },
+    "merchants": 785
+  },
+  "models": {
+    "v1": {
+      "A": {
+        "T": {
+          "task": "T",
+          "fit": 18527,
+          "positives": 1099,
+          "reviewCutoff": 40,
+          "calibration": 3282,
+          "validation": 5882,
+          "validationAP": 0.44406,
+          "payeeFields": true,
+          "operatingPoints": [
+            0.31063,
+            0.6
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.44406
+            },
+            {
+              "optionalPayee": false,
+              "validationAP": 0.43413
+            }
+          ],
+          "extraReviews": 0
+        },
+        "M": {
+          "task": "M",
+          "fit": 34965,
+          "positives": 562,
+          "reviewCutoff": 40,
+          "calibration": 4980,
+          "validation": 10057,
+          "validationAP": 0.7637,
+          "payeeFields": null,
+          "operatingPoints": [
+            0.175,
+            0.35
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.7637
+            }
+          ],
+          "extraReviews": 0
+        }
+      },
+      "B": {
+        "T": {
+          "task": "T",
+          "fit": 13554,
+          "positives": 806,
+          "reviewCutoff": 40,
+          "calibration": 2386,
+          "validation": 4182,
+          "validationAP": 0.49445,
+          "payeeFields": true,
+          "operatingPoints": [
+            0.24802,
+            0.6
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.49445
+            },
+            {
+              "optionalPayee": false,
+              "validationAP": 0.49177
+            }
+          ],
+          "extraReviews": 0
+        },
+        "M": {
+          "task": "M",
+          "fit": 25405,
+          "positives": 456,
+          "reviewCutoff": 40,
+          "calibration": 3614,
+          "validation": 7259,
+          "validationAP": 0.76758,
+          "payeeFields": null,
+          "operatingPoints": [
+            0.18521,
+            0.37043
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.76758
+            }
+          ],
+          "extraReviews": 0
+        }
+      },
+      "C": {
+        "T": {
+          "task": "T",
+          "fit": 8474,
+          "positives": 523,
+          "reviewCutoff": 40,
+          "calibration": 1536,
+          "validation": 2646,
+          "validationAP": 0.52532,
+          "payeeFields": true,
+          "operatingPoints": [
+            0.25118,
+            0.6
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.52532
+            },
+            {
+              "optionalPayee": false,
+              "validationAP": 0.51586
+            }
+          ],
+          "extraReviews": 0
+        },
+        "M": {
+          "task": "M",
+          "fit": 16167,
+          "positives": 471,
+          "reviewCutoff": 40,
+          "calibration": 2335,
+          "validation": 4708,
+          "validationAP": 0.77763,
+          "payeeFields": null,
+          "operatingPoints": [
+            0.27177,
+            0.54355
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.77763
+            }
+          ],
+          "extraReviews": 0
+        }
+      }
+    },
+    "v2": {
+      "A": {
+        "T": {
+          "task": "T",
+          "fit": 23653,
+          "positives": 1399,
+          "reviewCutoff": 50,
+          "calibration": 3282,
+          "validation": 5882,
+          "validationAP": 0.44325,
+          "payeeFields": true,
+          "operatingPoints": [
+            0.30796,
+            0.61306
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.44325
+            },
+            {
+              "optionalPayee": false,
+              "validationAP": 0.43861
+            }
+          ],
+          "extraReviews": 0
+        },
+        "M": {
+          "task": "M",
+          "fit": 45063,
+          "positives": 708,
+          "reviewCutoff": 50,
+          "calibration": 4980,
+          "validation": 10057,
+          "validationAP": 0.77688,
+          "payeeFields": null,
+          "operatingPoints": [
+            0.175,
+            0.35
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.77688
+            }
+          ],
+          "extraReviews": 0
+        }
+      },
+      "B": {
+        "T": {
+          "task": "T",
+          "fit": 17249,
+          "positives": 1039,
+          "reviewCutoff": 50,
+          "calibration": 2386,
+          "validation": 4182,
+          "validationAP": 0.49403,
+          "payeeFields": false,
+          "operatingPoints": [
+            0.24321,
+            0.6
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.4923
+            },
+            {
+              "optionalPayee": false,
+              "validationAP": 0.49403
+            }
+          ],
+          "extraReviews": 0
+        },
+        "M": {
+          "task": "M",
+          "fit": 32737,
+          "positives": 593,
+          "reviewCutoff": 50,
+          "calibration": 3614,
+          "validation": 7259,
+          "validationAP": 0.74851,
+          "payeeFields": null,
+          "operatingPoints": [
+            0.22223,
+            0.44445
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.74851
+            }
+          ],
+          "extraReviews": 0
+        }
+      },
+      "C": {
+        "T": {
+          "task": "T",
+          "fit": 10768,
+          "positives": 676,
+          "reviewCutoff": 50,
+          "calibration": 1536,
+          "validation": 2646,
+          "validationAP": 0.53044,
+          "payeeFields": true,
+          "operatingPoints": [
+            0.25326,
+            0.6
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.53044
+            },
+            {
+              "optionalPayee": false,
+              "validationAP": 0.52868
+            }
+          ],
+          "extraReviews": 0
+        },
+        "M": {
+          "task": "M",
+          "fit": 20719,
+          "positives": 599,
+          "reviewCutoff": 50,
+          "calibration": 2335,
+          "validation": 4708,
+          "validationAP": 0.79116,
+          "payeeFields": null,
+          "operatingPoints": [
+            0.2785,
+            0.557
+          ],
+          "alternatives": [
+            {
+              "optionalPayee": true,
+              "validationAP": 0.79116
+            }
+          ],
+          "extraReviews": 0
+        }
+      }
+    }
+  },
+  "tests": {
+    "v1": {
+      "variants": [
+        {
+          "n": 16667,
+          "frauds": 1013,
+          "alerts": 917,
+          "detected": 462,
+          "precision": 0.5038,
+          "recall": 0.4561,
+          "ap": 0.48186,
+          "weightedRecall": 0.6806,
+          "falsePer10k": 290.7,
+          "prompts": 0,
+          "genuinePrompts": 0,
+          "stoppedFrauds": 154,
+          "missed": 551,
+          "budget": 450,
+          "topDetected": 281
+        },
+        {
+          "n": 16667,
+          "frauds": 1013,
+          "alerts": 947,
+          "detected": 490,
+          "precision": 0.5174,
+          "recall": 0.4837,
+          "ap": 0.49802,
+          "weightedRecall": 0.6933,
+          "falsePer10k": 291.9,
+          "prompts": 0,
+          "genuinePrompts": 0,
+          "stoppedFrauds": 171,
+          "missed": 523,
+          "budget": 450,
+          "topDetected": 290
+        },
+        {
+          "n": 16667,
+          "frauds": 1013,
+          "alerts": 964,
+          "detected": 507,
+          "precision": 0.5259,
+          "recall": 0.5005,
+          "ap": 0.5043,
+          "weightedRecall": 0.699,
+          "falsePer10k": 291.9,
+          "prompts": 0,
+          "genuinePrompts": 0,
+          "stoppedFrauds": 171,
+          "missed": 506,
+          "budget": 450,
+          "topDetected": 290
+        },
+        {
+          "n": 16667,
+          "frauds": 1013,
+          "alerts": 964,
+          "detected": 507,
+          "precision": 0.5259,
+          "recall": 0.5005,
+          "ap": 0.56306,
+          "weightedRecall": 0.699,
+          "falsePer10k": 291.9,
+          "prompts": 762,
+          "genuinePrompts": 426,
+          "stoppedFrauds": 352,
+          "missed": 506,
+          "budget": 450,
+          "topDetected": 353
+        }
+      ],
+      "tasks": {
+        "A": {
+          "T": {
+            "test": 7642,
+            "positive": 444,
+            "xgbAP": 0.46181,
+            "logisticAP": 0.40531
+          },
+          "M": {
+            "test": 15075,
+            "positive": 248,
+            "xgbAP": 0.7684,
+            "logisticAP": 0.61199
+          }
+        },
+        "B": {
+          "T": {
+            "test": 5516,
+            "positive": 329,
+            "xgbAP": 0.50737,
+            "logisticAP": 0.43888
+          },
+          "M": {
+            "test": 10867,
+            "positive": 206,
+            "xgbAP": 0.71218,
+            "logisticAP": 0.42366
+          }
+        },
+        "C": {
+          "T": {
+            "test": 3509,
+            "positive": 240,
+            "xgbAP": 0.50503,
+            "logisticAP": 0.4236
+          },
+          "M": {
+            "test": 6916,
+            "positive": 199,
+            "xgbAP": 0.75779,
+            "logisticAP": 0.41216
+          }
+        }
+      },
+      "accounts": {
+        "A": {
+          "budgetPerDay": 5,
+          "slots": 75,
+          "distinct": 20,
+          "found": 20,
+          "merchantFalse": 16
+        },
+        "B": {
+          "budgetPerDay": 5,
+          "slots": 75,
+          "distinct": 30,
+          "found": 30,
+          "merchantFalse": 12
+        },
+        "C": {
+          "budgetPerDay": 5,
+          "slots": 75,
+          "distinct": 30,
+          "found": 30,
+          "merchantFalse": 10
+        }
+      }
+    },
+    "v2": {
+      "variants": [
+        {
+          "n": 16667,
+          "frauds": 1013,
+          "alerts": 904,
+          "detected": 461,
+          "precision": 0.51,
+          "recall": 0.4551,
+          "ap": 0.48842,
+          "weightedRecall": 0.6641,
+          "falsePer10k": 283.0,
+          "prompts": 0,
+          "genuinePrompts": 0,
+          "stoppedFrauds": 162,
+          "missed": 552,
+          "budget": 450,
+          "topDetected": 286
+        },
+        {
+          "n": 16667,
+          "frauds": 1013,
+          "alerts": 935,
+          "detected": 490,
+          "precision": 0.5241,
+          "recall": 0.4837,
+          "ap": 0.50407,
+          "weightedRecall": 0.6775,
+          "falsePer10k": 284.3,
+          "prompts": 0,
+          "genuinePrompts": 0,
+          "stoppedFrauds": 179,
+          "missed": 523,
+          "budget": 450,
+          "topDetected": 292
+        },
+        {
+          "n": 16667,
+          "frauds": 1013,
+          "alerts": 952,
+          "detected": 507,
+          "precision": 0.5326,
+          "recall": 0.5005,
+          "ap": 0.51015,
+          "weightedRecall": 0.6837,
+          "falsePer10k": 284.3,
+          "prompts": 0,
+          "genuinePrompts": 0,
+          "stoppedFrauds": 179,
+          "missed": 506,
+          "budget": 450,
+          "topDetected": 293
+        },
+        {
+          "n": 16667,
+          "frauds": 1013,
+          "alerts": 952,
+          "detected": 507,
+          "precision": 0.5326,
+          "recall": 0.5005,
+          "ap": 0.56132,
+          "weightedRecall": 0.6837,
+          "falsePer10k": 284.3,
+          "prompts": 731,
+          "genuinePrompts": 403,
+          "stoppedFrauds": 357,
+          "missed": 506,
+          "budget": 450,
+          "topDetected": 346
+        }
+      ],
+      "tasks": {
+        "A": {
+          "T": {
+            "test": 7642,
+            "positive": 444,
+            "xgbAP": 0.4749,
+            "logisticAP": 0.40423
+          },
+          "M": {
+            "test": 15075,
+            "positive": 248,
+            "xgbAP": 0.75995,
+            "logisticAP": 0.70236
+          }
+        },
+        "B": {
+          "T": {
+            "test": 5516,
+            "positive": 329,
+            "xgbAP": 0.51259,
+            "logisticAP": 0.44998
+          },
+          "M": {
+            "test": 10867,
+            "positive": 206,
+            "xgbAP": 0.72629,
+            "logisticAP": 0.55403
+          }
+        },
+        "C": {
+          "T": {
+            "test": 3509,
+            "positive": 240,
+            "xgbAP": 0.50076,
+            "logisticAP": 0.42328
+          },
+          "M": {
+            "test": 6916,
+            "positive": 199,
+            "xgbAP": 0.74045,
+            "logisticAP": 0.61955
+          }
+        }
+      },
+      "accounts": {
+        "A": {
+          "budgetPerDay": 5,
+          "slots": 75,
+          "distinct": 20,
+          "found": 20,
+          "merchantFalse": 14
+        },
+        "B": {
+          "budgetPerDay": 5,
+          "slots": 75,
+          "distinct": 30,
+          "found": 30,
+          "merchantFalse": 14
+        },
+        "C": {
+          "budgetPerDay": 5,
+          "slots": 75,
+          "distinct": 30,
+          "found": 30,
+          "merchantFalse": 10
+        }
+      }
+    }
+  },
+  "features": "local-1",
+  "policy": "design-a-2",
+  "labels": "review-1",
+  "fitDays": [
+    40,
+    50
+  ],
+  "calibration": [
+    51,
+    60
+  ],
+  "validation": [
+    61,
+    75
+  ],
+  "test": [
+    76,
+    90
+  ],
+  "selected": "v2",
+  "lowerPrevalence": {
+    "generator": {
+      "attempts": 100000,
+      "accounts": 5000,
+      "days": 90,
+      "seed": 205,
+      "patterns": 50,
+      "bankAccounts": {
+        "A": 2159,
+        "B": 1635,
+        "C": 1206
+      },
+      "cohorts": {
+        "ordinary": 90641,
+        "refund": 1080,
+        "forward": 180,
+        "sale": 1576,
+        "collection": 5182,
+        "settlement": 900,
+        "takeover": 396,
+        "impersonation": 45
+      },
+      "merchants": 750
+    },
+    "tests": {
+      "variants": [
+        {
+          "n": 16667,
+          "frauds": 288,
+          "alerts": 754,
+          "detected": 141,
+          "precision": 0.187,
+          "recall": 0.4896,
+          "ap": 0.29274,
+          "weightedRecall": 0.7102,
+          "falsePer10k": 374.3,
+          "prompts": 0,
+          "genuinePrompts": 0,
+          "stoppedFrauds": 48,
+          "missed": 147,
+          "budget": 450,
+          "topDetected": 110
+        },
+        {
+          "n": 16667,
+          "frauds": 288,
+          "alerts": 764,
+          "detected": 151,
+          "precision": 0.1976,
+          "recall": 0.5243,
+          "ap": 0.30048,
+          "weightedRecall": 0.7278,
+          "falsePer10k": 374.3,
+          "prompts": 0,
+          "genuinePrompts": 0,
+          "stoppedFrauds": 53,
+          "missed": 137,
+          "budget": 450,
+          "topDetected": 111
+        },
+        {
+          "n": 16667,
+          "frauds": 288,
+          "alerts": 766,
+          "detected": 153,
+          "precision": 0.1997,
+          "recall": 0.5312,
+          "ap": 0.3013,
+          "weightedRecall": 0.7333,
+          "falsePer10k": 374.3,
+          "prompts": 0,
+          "genuinePrompts": 0,
+          "stoppedFrauds": 53,
+          "missed": 135,
+          "budget": 450,
+          "topDetected": 111
+        },
+        {
+          "n": 16667,
+          "frauds": 288,
+          "alerts": 766,
+          "detected": 153,
+          "precision": 0.1997,
+          "recall": 0.5312,
+          "ap": 0.37536,
+          "weightedRecall": 0.7333,
+          "falsePer10k": 374.3,
+          "prompts": 669,
+          "genuinePrompts": 569,
+          "stoppedFrauds": 105,
+          "missed": 135,
+          "budget": 450,
+          "topDetected": 136
+        }
+      ],
+      "tasks": {
+        "A": {
+          "T": {
+            "test": 7454,
+            "positive": 126,
+            "xgbAP": 0.26592,
+            "logisticAP": 0.22105
+          },
+          "M": {
+            "test": 14681,
+            "positive": 110,
+            "xgbAP": 0.44473,
+            "logisticAP": 0.28745
+          }
+        },
+        "B": {
+          "T": {
+            "test": 5425,
+            "positive": 105,
+            "xgbAP": 0.31646,
+            "logisticAP": 0.19842
+          },
+          "M": {
+            "test": 10691,
+            "positive": 73,
+            "xgbAP": 0.41872,
+            "logisticAP": 0.23864
+          }
+        },
+        "C": {
+          "T": {
+            "test": 3788,
+            "positive": 57,
+            "xgbAP": 0.30815,
+            "logisticAP": 0.18421
+          },
+          "M": {
+            "test": 7492,
+            "positive": 63,
+            "xgbAP": 0.45781,
+            "logisticAP": 0.45925
+          }
+        }
+      },
+      "accounts": {
+        "A": {
+          "budgetPerDay": 5,
+          "slots": 75,
+          "distinct": 10,
+          "found": 10,
+          "merchantFalse": 10
+        },
+        "B": {
+          "budgetPerDay": 5,
+          "slots": 75,
+          "distinct": 10,
+          "found": 10,
+          "merchantFalse": 8
+        },
+        "C": {
+          "budgetPerDay": 5,
+          "slots": 75,
+          "distinct": 10,
+          "found": 10,
+          "merchantFalse": 11
+        }
+      }
+    }
+  },
+  "seconds": 30.02
+}

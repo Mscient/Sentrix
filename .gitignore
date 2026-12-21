@@ -43,3 +43,10 @@ yarn-error.log*
 
 # OS metadata
 .DS_Store
+
+# Local Python runtime, data and model artifacts
+/.sentrix/
+/.venv/
+__pycache__/
+*.py[cod]
+*.joblib

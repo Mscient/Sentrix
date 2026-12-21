@@ -1,3 +1,4 @@
+import {explorer,releasePage,scoreReport,settings,liveBar,accountForm,releaseForm,evidenceTrail,bankEvidence} from './models.js'
 import {icon,btn,ib,tile,badge,note,choose,mono,esc,simpleTable} from './first/ui.js'
 import {modes,scenarios,statusOf} from './first/data.js'
 import {queue,caseArea,currentCase,reviewSheet,trail,account} from './first/investigate.js'
@@ -57,26 +58,26 @@ function update(snapshot){
  if(state.role.startsWith('bank'))s.bank='Bank '+state.role.at(-1)
  if(!k?.auto)run=false
  const b=selected()
- s.items=b?.queue||[];s.reviews=b?.reviews||{};s.signal=b?.decision?.signal
+ s.native=state.native;s.items=b?.queue||[];s.reviews=b?.reviews||{};s.signal=b?.decision?.signal
  if(active==='trail'&&s.caseId&&!s.items.some(r=>r.id===s.caseId)){sheet.close();go('queue');return}
  if(!labOpen)render()
  if(k?.auto&&run&&!busy)schedule()
 }
 function page(){
  const v=state.values,b=selected()
- s.items=b?.queue||[];s.reviews=b?.reviews||{};s.signal=b?.decision?.signal
+ s.native=state.native;s.items=b?.queue||[];s.reviews=b?.reviews||{};s.signal=b?.decision?.signal
  switch(active){
- case 'present':return present(v,run)
+ case 'present':return present(v,run,state.native?liveBar(v.control,v.cfis):'')
  case 'upi':return upi(v.customer)
- case 'bank':return bankPage(b,s)
+ case 'bank':return bankPage(b,s)+(state.native?bankEvidence(b):'')
  case 'cfis':return cfisPage(v.cfis,s.focus)
  case 'queue':return queue(s)
- case 'trail':{const c=currentCase(s);return !c?queue(s):c.live?proof(s,c,b):trail(s)}
+ case 'trail':{const c=currentCase(s);return !c?queue(s):state.native?evidenceTrail(s,c,b):c.live?proof(s,c,b):trail(s)}
  case 'replay':return `<div class="reference-bar">${choose('mode',modes.map((m,i)=>[i,'V'+i+' · '+m]),s.mode,'Policy version','SlidersHorizontal')}<small>Reference replay · Does not change this session</small></div>`+replay(s)
  case 'account':return '<div class="reference-bar">'+badge('Delayed scenario · Reference','blue')+'</div>'+account(s).replace('data-act="open:B-008"','data-act="bankB"').replace('Review case','Bank dashboard')
- case 'models':s.audit=v.control.rollbacks.filter(r=>r.model===s.model);return models(s)
- case 'scorecard':return scorecard(s)
- case 'guide':return controls(s.host)
+ case 'models':if(state.native)return releasePage(v.control);s.audit=v.control.rollbacks.filter(r=>r.model===s.model);return models(s)
+ case 'scorecard':return state.native?scoreReport(v.control,s):scorecard(s)
+ case 'guide':return controls(s.host,state.native)
  }
 }
 function render(){
@@ -84,9 +85,11 @@ function render(){
  const role=state.role,host=s.host,bank=role.startsWith('bank')
  const allowed=host?Object.keys(nav).filter(k=>k!=='network'):[defaults(role),'guide',...(bank?['queue','trail']:[])]
  active=allowed.includes(path())?path():defaults(role)
+ if(state.native&&active==='account'){changeBank('Bank B');active='bank'}
  if(active!==path())history.replaceState(null,'','#'+active)
  document.title=nav[active][0]+' · UPI Guard'
  const group=(label,items)=>`<div class="nav-group"><div class="eyebrow">${label}</div>${items.map(k=>`<a href="#${k}" data-link="${k}" aria-label="${nav[k][0]}" ${k===active?'aria-current="page"':''}>${icon(nav[k][1],18)}<span>${nav[k][0]}</span></a>`).join('')}</div>`
+ if(state.native){nav.network[0]='Scale lab · Rules';nav.replay[0]='Reference replay';nav.account[0]='Bank B accounts'}
  const links=host?group('Workspace',['present','upi','bank','cfis'])+group('Investigation',['queue','trail','account'])+group('Evaluation',['replay','network','scorecard','models']):group('Your screen',bank?['bank','queue','trail']:[active==='guide'?defaults(role):active])
  const profile=host?'Presenter':roles[role]
  const id=state.user
@@ -161,7 +164,7 @@ async function pair(){
   ${url?`<div class="qr">${screenQR(url)}</div><a class="btn primary wide" target="_blank" rel="noopener noreferrer" href="${esc(url)}">Open screen ${icon('SquareArrowOutUpRight',16)}</a>${btn('Copy link','copy:'+k,'Copy','wide')}`:`<p>${grant?.claimed?'Bound to one participant until '+stamp(grant.until)+' IST.':grant?'The original invitation is still valid. Revoke it to create a replacement.':'Create an invitation to connect this screen.'}</p>`}
   ${grant?btn('Revoke','revoke:'+k,'Unlink','text wide'):btn('Create link','invite:'+k,'Link2','wide')}</article>`
  }).join('')
- dialog(head('Set up screens')+`<p>Open each link in a tab or scan it on another device. The first account to sign in claims that role for up to two hours. Unused links expire in ten minutes.</p>
+ dialog(head('Set up screens')+`<p>Open each link in a tab or scan it on another device. ${state.native?"The first browser to use each link claims its assigned role for up to two hours. On localhost, use separate tabs.":"The first account to sign in claims that role for up to two hours."} Unused links expire in ten minutes.</p>
  <div class="actions">${choose('pairBank',['A','B','C'].map(b=>['bank'+b,'Bank '+b]),pairBank,'Bank to invite','Landmark')}${create.length?btn(create.length===3?'Create three links':'Create missing links','create','Link2','primary'):''}${btn('Refresh status','refresh','RefreshCcw')}</div>
  <div class="invites">${html}</div><small>Share each link only with the intended participant. Revoke access here to disconnect a screen.</small>`,'pair-dialog')
 }
@@ -190,10 +193,24 @@ async function dispatch(input,e){
  const [a,b,c]=input.split(':')
  if(a==='retry'){location.reload();return}
  if(a==='preview'){localStorage.setItem('guardDev','1');location.reload();return}
+ if(a==='logout'&&state?.native){
+  e.preventDefault()
+  await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json','x-guard-request':'workspace'},body:'{}'})
+  sessionStorage.removeItem('guardSeat');location.replace('/');location.reload();return
+ }
  if(a==='leave'||a==='logout'){sessionStorage.removeItem('guardSeat');if(a==='leave'||isPreview){e.preventDefault();if(a==='logout')localStorage.removeItem('guardDev');location.replace('/');location.reload()}return}
  if(!state||busy)return
  switch(a){
  case 'dismiss':sheet.close();return
+ case 'explore':{
+  const data=await api('explore',{bank:s.bank.at(-1),page:Number(b),mode:Number(c)})
+  dialog(explorer(data),'pair-dialog');sheet.scrollTop=0;return
+ }
+ case 'settings':dialog(head('Payment inputs')+settings(state.values.control));return
+ case 'follow':run=false;return act('follow')
+ case 'm-review':dialog(head('Account review')+accountForm());return
+ case 'release':dialog(head('Switch scoring bundle')+releaseForm(state.values.control,b));return
+ case 'retrain':return act('retrain',{},'Candidate requested. Check training status here.')
  case 'profile':profile();return
  case 'menu':if(innerWidth<=850)s.mobile=!s.mobile;else s.fold=!s.fold;break
  case 'pair':pairBank='bank'+(state.values.control?.owner||'A');return pair()
@@ -231,7 +248,7 @@ async function dispatch(input,e){
   }
   go(b);return
  case 'bankB':changeBank('Bank B');go('bank');return
- case 'start':case 'reset':run=a==='start';return act(a,{kind:state.values.control.kind})
+ case 'start':case 'reset':run=a==='start';return act(a,{kind:state.values.control.kind,...(state.native?{repeatInputs:true}:{})})
  case 'play-auto':run=!run;schedule();break
  case 'finish':run=false;return act(a)
  case 'next':run=false;return act(a)
@@ -278,11 +295,25 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
  if(e.target.dataset.input==='search'&&!labOpen){s.query=e.target.value;$('case-area').innerHTML=caseArea(s)}
 })
-document.addEventListener('submit',e=>{
+document.addEventListener('submit',async e=>{
  if(labOpen)return
  e.preventDefault()
  const f=e.target,data=Object.fromEntries(new FormData(f))
+ if(f.id==='signin-form'){
+  try{
+   const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json','x-guard-request':'workspace'},body:JSON.stringify(data)})
+   if(r.ok){sessionStorage.removeItem('guardSeat');location.reload();return}
+   $('login-error').textContent=(await r.json()).error
+  }catch{$('login-error').textContent='Server unavailable. Check the local process.'}
+  return
+ }
  if(sheet.open&&modalVersion!==state.version){sheet.close();say('Session updated. Open the latest case and try again.');return}
+ if(f.id==='score-form'){
+  for(const k of ['mode','device','burst','location','amount'])data[k]=Number(data[k])
+  run=false;return act('configure',data)
+ }
+ if(f.id==='account-form')return act('accountReview',{...data,bank:'B'},'Account review recorded.')
+ if(f.id==='release-form')return act('release',data,'New bundle starts with the next run.')
  if(f.id==='review-form'){
   const id=currentCase(s).id
   act('review',{...data,id,bank:s.bank.at(-1)},'Review recorded.').then(()=>{s.bucket=statusOf(s.reviews[id]);s.selected=id})

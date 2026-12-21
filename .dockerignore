@@ -1,0 +1,8 @@
+*
+!requirements.txt
+!sentrix/
+!sentrix/*.py
+!public/
+!public/**
+**/__pycache__/
+**/*.pyc

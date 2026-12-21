@@ -68,7 +68,7 @@ export function reviewSheet(s) {
  <div class="summary">${tile(r.risk==='High'?'OctagonMinus':'ShieldAlert',tone(r.risk))}<div><b>${r.payment} / ₹${r.amount}</b><p>${r.outcome}</p></div>${badge(r.risk+' risk',tone(r.risk))}</div>
  <form id="review-form">
  <fieldset><legend>Review outcome</legend><div class="choices">${findings.map(v=>`<label><input type="radio" name="finding" value="${v}" ${initial===v?'checked':''}>${v}</label>`).join('')}</div></fieldset>
- <label class="field">Evidence and reason<textarea required minlength="3" maxlength="800" name="reason" placeholder="Describe the evidence behind your decision…">${esc(prev?.reason??(r.id==='A-017'&&r.risk==='High'?'G-42 and the refund response explain the stop. Bank A still needs the customer’s account of what happened before it can confirm a scam.':''))}</textarea></label>
+ <label class="field">Evidence and reason<textarea required minlength="3" maxlength="800" name="reason" placeholder="Describe the evidence behind your decision…">${esc(prev?.reason??(!s.native&&r.id==='A-017'&&r.risk==='High'?'G-42 and the refund response explain the stop. Bank A still needs the customer’s account of what happened before it can confirm a scam.':''))}</textarea></label>
  ${note('Only reviewed outcomes can enter training. Unresolved cases remain in review.','blue')}
  <p class="hint">Recorded with your reviewer ID, revision and time. Use fictional evidence only.</p>
  <div class="pair form-actions">${btn('Cancel','dismiss')}<button type="submit" class="btn primary">${icon('Check')} Save review</button></div>
