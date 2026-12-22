@@ -98,3 +98,12 @@ model Network {
  @@schema("sx_cfis")
 }
 
+
+model Guided {
+ id Int @id
+ room String
+ version Int
+ expires DateTime
+ state Json
+ @@schema("sx_control")
+}

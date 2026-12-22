@@ -10,6 +10,7 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "noEmit": true,
+    "allowJs": true,
     "types": ["node", "vite/client"]
   },
   "include": ["api", "web", "tests", "shared", "vite.config.ts"]

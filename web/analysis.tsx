@@ -228,7 +228,7 @@ export function Management({ access = false }: { access?: boolean }) {
       const { data } = await api.post("/seats", { role, revoke });
       set((old) => ({
         ...old,
-        [role]: revoke ? "" : location.origin + "/#join/" + data.invite,
+        [role]: revoke ? "" : location.origin + "/live#join/" + data.invite,
       }));
       fail("");
       await invalidate();

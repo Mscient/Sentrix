@@ -1,6 +1,6 @@
 # Sentrix · UPI Guard
 
-A synthetic three-bank fraud investigation lab. The Express application owns payments, authentication, case review, CFIS evidence, the decision policy and model releases. The private Python service supplies trained risk scores and explanations. React serves the presenter, customer, bank and CFIS screens.
+A synthetic three-bank fraud investigation lab. The Express application owns payments, authentication, case review, CFIS evidence, the decision policy and model releases. The private Python service supplies trained risk scores and explanations. The original UPI Guard walkthrough opens at the root. The trained workspace is one click away. Both use the same Sentrix login, role assignments and server.
 
 ## Run on your computer
 
@@ -12,7 +12,7 @@ node start.mjs
 
 1. The launcher creates `.env.sentrix` locally. Docker builds the app, starts PostgreSQL and Redis, then trains the first model bundles. The first launch needs internet access for packages and container images. Wait for the ready message.
 2. Open [Sentrix on this computer](http://127.0.0.1:8000). In the generated `.env.sentrix` file, copy the value after `PRESENTER_KEY=` into the sign-in form. Keep the entire file private.
-3. Choose **Set up screens → Create missing links**. Open each link in its own tab. The links give separate views for User UPI, Bank A and CFIS. Create Bank B or C invitations when needed. Unused links expire after ten minutes. Claimed sessions last up to two hours. The presenter session lasts 24 hours.
+3. Choose **Set up screens → Create three links**. If someone has already joined, use **Create missing links**. Open each link in its own tab. The links give separate views for User UPI, Bank A and CFIS. Create Bank B or C invitations when needed. Unused links expire after ten minutes. Claimed sessions last up to two hours. The presenter session lasts 24 hours.
 4. Run `node start.mjs --stop` to stop the application. The same startup command restarts it. PostgreSQL, Redis and the model directory have separate persistent volumes. Keep the volumes and their original credentials together.
 
 This edition uses a new Compose project called `sentrix-planned`. It does not migrate data from earlier installations. Stop any other application on port 8000 first. The default port is accessible only on the same computer. The invitation links will work in separate tabs or browser profiles on that computer.
@@ -22,7 +22,22 @@ docker compose --env-file .env.sentrix ps
 docker compose --env-file .env.sentrix logs -f app ml
 ```
 
-## Demonstrate the system
+## Original UPI Guard walkthrough
+
+[Guided simulation](http://127.0.0.1:8000/#present) opens the three linked screens and uses the original scenario scores. Use this mode to explain a specific decision to judges. Existing local installations can run `node start.mjs` again. Startup adds the guided table to the existing database without deleting the ledger or retraining the active release.
+
+1. Choose **On-time warning → Replay hidden fraud**. Seven senders pay two collectors. X forwards ₹19,600 and Z forwards ₹11,400 to Y. CFIS identifies G-42. Pause, advance one event at a time or skip to the customer request.
+2. From **User UPI**, choose **Pay ₹5,000 → Receive a refund**. Transaction X-Ray shows the local score of 32, the shared warning and the mismatch between the refund answer and outgoing payment. Inspect the zero debit, zero credit and nine posted transfers. Report the suspected scam.
+3. In **Bank dashboard**, open A-017 from **Case queue** and read the **Decision trail**. Save a finding with fictional evidence. Ask Bank B for a review, switch banks and accept the request. Check which fields appear in the CFIS registry. Withdraw G-42 and verify that the earlier bank decision stays intact. Export the JSON trace before resetting.
+4. Repeat with **Delayed warning**. Compare the posted P-204 with the proposed P-205 debit from X. **Account review** explains the distinction between an account concern and a payment decision. Try **Busy canteen** and **CFIS off** as controls.
+5. Use **Payment replay** to compare V0–V3, timing and examples without changing the shared case. In **Scale lab**, configure the network, inject any of the seven scenarios, inspect a transaction, compare policies or export CSV and JSON. Its browser-generated traffic stays separate. The lab ZIP contains the original standalone simulator.
+6. **Controls & access** opens the access log. **Scorecard → Measured results** and **Model releases → Trained releases** open the actual evaluation and release manager. The guided scorecard represents the original study plan. Rollback rehearsals and guided reviews stay outside the training pipeline.
+
+Use **Trained workspace** in the sidebar to run the ML-backed system. Use **Guided simulation** to return. Both workspaces share authorisation and each role has a single invitation or active seat. Create the links in the intended workspace so each tab starts in that mode. Each workspace keeps its own payment run. Switching modes preserves both runs. A guided room renews after 24 hours.
+
+## Demonstrate the trained system
+
+Open [Trained workspace](http://127.0.0.1:8000/live) or choose **Trained workspace** from the guided simulation.
 
 1. **Busy canteen** — pay a familiar supplier. Inspect the regular merchant profile in Bank B.
 2. **On-time warning** — choose **Replay history**. Watch X and Z forward funds from seven payers to Y. Inspect the nine posted transfers in the CFIS dashboard. The clock pauses for the customer.
@@ -43,15 +58,16 @@ docker compose --env-file .env.sentrix logs -f app ml
 | Events | BullMQ, Redis and Socket.IO | [Durable outbox and training worker](api/jobs.ts), scoped REST refreshes after socket notifications |
 | Training and inference | Axios to a private FastAPI service | [Numeric scoring, training and batch inference](ml/service.py), [model pipeline](ml/learning.py) and [seeded generator](ml/data.py) |
 | Logs | Pino | Structured HTTP and worker events. A separate database audit log captures sign-ins, reviews and model changes |
+| Guided walkthrough | React entry, original browser modules, Express and PostgreSQL | [Entry](web/entry.tsx), [views and controls](web/guided/boot.js), [shared simulation engine](shared/simulation.js), [role projections](api/guided/room.mjs) and [persistence](api/guided.ts) |
 | Web | React, TypeScript, Vite, Tailwind CSS, local shadcn/ui components and Radix primitives | [Application shell](web/main.tsx), [payment and investigation](web/screens.tsx), [UI components](web/components/ui/index.tsx) |
 | Browser data | React Router, TanStack Query, Axios and Socket.IO Client | Navigation, role-projected state, mutations and live cache invalidation |
 | Analytics | Recharts and Cytoscape.js | [Benchmark charts](web/analysis.tsx), [interactive transfer graph](web/network.tsx) and [Scale Lab](web/scale.tsx) |
 
-Express serves the production SPA. A browser sends its JWT to Express, which checks the corresponding session and role in PostgreSQL. The socket sends refresh notifications. Express supplies only the allowed state when that browser refetches. Bank data, account labels and CFIS projections use separate PostgreSQL roles and schemas. One trusted application login can switch between these roles. The presenter can see all demonstration views.
+Express serves the production SPA. A browser sends its JWT to Express, which checks the corresponding session and role in PostgreSQL. The socket sends refresh notifications. Express supplies only the allowed state when that browser refetches. In the trained workspace, bank data, account labels and CFIS projections use separate PostgreSQL roles and schemas. In the walkthrough, Express reconstructs the original scenario from guided events and returns a role-specific view. One trusted application login can switch between these roles. The presenter can see all demonstration views.
 
 A bank builds numeric features from its own simulated history. Axios sends those feature vectors to FastAPI. Each bank has an XGBoost payment model T and an account model M, an Isolation Forest feature, probability calibration and a logistic regression baseline. Tree SHAP explains the raw margin. The 0–100 indices map calibrated probabilities to policy bands. Express applies the bank decision, records revisions and posts balances and the event in the same database transaction. BullMQ delivers new posted transfers and runs retraining jobs. The preloaded history is inserted synchronously to make the replay reproducible.
 
-The Python evaluation code runs the policy on frozen simulated histories. The live policy runs in TypeScript. The integration test compares the batch flag totals to the benchmark. The reference data contains 100,000 attempts across 5,000 accounts over 90 days per seed. v1 and v2 use labels available by days 40 and 50. Days 51–60 calibrate scores, 61–75 select models and thresholds, and 76–90 form the holdout. See [benchmark.json](docs/benchmark.json) for the saved run. First startup creates new trusted local model artifacts. No model binaries, private keys, database contents or dependency directories are distributed.
+The Python evaluation code runs the policy on frozen simulated histories. The trained workspace runs the live policy in TypeScript. The integration test compares the batch flag totals to the benchmark. The reference data contains 100,000 attempts across 5,000 accounts over 90 days per seed. v1 and v2 use labels available by days 40 and 50. Days 51–60 calibrate scores, 61–75 select models and thresholds, and 76–90 form the holdout. See [benchmark.json](docs/benchmark.json) for the saved run. First startup creates new trusted local model artifacts. No model binaries, private keys, database contents or dependency directories are distributed.
 
 ## Development
 
@@ -84,7 +100,7 @@ In a second shell, load the same local environment and export `DATABASE_URL` aga
 
 ### Integration checks
 
-Use a disposable test installation with its own database, Redis and model directory. The tests modify the shared simulation, replace invitations and write labels. Start the API and ML service first. The integration process needs the same environment variables as the API. On the container deployment, use a separate test installation and run
+Use a disposable test installation with its own database, Redis and model directory. The tests exercise both modes, modify the shared simulation, replace invitations and write labels. Start the API and ML service first. The integration process needs the same environment variables as the API. On the container deployment, use a separate test installation and run
 
 ```sh
 docker compose --env-file .env.sentrix exec -e TEST_TRAIN=1 app npm run test:integration

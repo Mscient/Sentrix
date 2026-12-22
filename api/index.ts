@@ -28,6 +28,7 @@ import {
   type Tx,
 } from "./db";
 import { view, startup, change, authorise } from "./workspace";
+import { guided, guidedRequest, setupGuided } from "./guided";
 import { background } from "./jobs";
 import { decide, DAY } from "./risk";
 
@@ -63,19 +64,20 @@ async function verify(tx: Tx, a: Auth) {
     "Session expired or revoked.",
     401,
   );
+  return session.expires;
 }
 function auth(res: Response): Auth {
   return res.locals.auth;
 }
 function guarded<T>(
   res: Response,
-  fn: (tx: Tx, a: Auth) => Promise<T>,
+  fn: (tx: Tx, a: Auth, expires: Date) => Promise<T>,
   write = false,
 ) {
   const a = auth(res);
   return transaction(async (tx) => {
-    await verify(tx, a);
-    return fn(tx, a);
+    const expires = await verify(tx, a);
+    return fn(tx, a, expires);
   }, write);
 }
 io.use(async (socket, next) => {
@@ -227,6 +229,18 @@ app.post("/api/seats", async (req, res) => {
   io.in("role-" + input.role).disconnectSockets();
   res.json(result);
 });
+app.post("/api/workspace", async (req, res) => {
+  const body = guidedRequest.parse(req.body);
+  const write = body.op !== "read";
+  res.json(
+    await guarded(
+      res,
+      (tx, a, expires) => guided(tx, a, expires, body),
+      write || body.version === undefined,
+    ),
+  );
+  if (write) io.emit("guided:changed");
+});
 app.get("/api/state", async (_req, res) => {
   res.json(await guarded(res, view));
 });
@@ -359,21 +373,20 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
       { message: err instanceof Error ? err.message : "Unknown error" },
       "Request failed",
     );
-  res
-    .status(status)
-    .json({
-      error:
-        err instanceof Fault
-          ? err.message
-          : status === 400
-            ? "Invalid inputs"
-            : status === 503
-              ? "ML service unavailable. Retry when ready."
-              : "The operation could not be completed.",
-    });
+  res.status(status).json({
+    error:
+      err instanceof Fault
+        ? err.message
+        : status === 400
+          ? "Invalid inputs"
+          : status === 503
+            ? "ML service unavailable. Retry when ready."
+            : "The operation could not be completed.",
+  });
 });
 await setup();
 await startup();
+await transaction(setupGuided, true);
 const jobs = await background(refresh);
 server.listen(env.PORT, env.BIND, () =>
   logger.info({ port: env.PORT }, "Sentrix ready"),

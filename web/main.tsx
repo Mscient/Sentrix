@@ -57,7 +57,7 @@ import "./style.css";
 const invite = location.hash.match(/^#join\/([a-f0-9]{48})$/)?.[1];
 if (invite) {
   sessionStorage.removeItem("sx");
-  history.replaceState(null, "", "/");
+  history.replaceState(null, "", "/live");
 }
 function signOut() {
   sessionStorage.removeItem("sx");
@@ -85,7 +85,7 @@ function SignIn() {
     try {
       const { data } = await api.post("/session", body);
       sessionStorage.setItem("sx", data.token);
-      location.replace("/");
+      location.reload();
     } catch (e) {
       setError(message(e));
       set(false);
@@ -330,12 +330,16 @@ function App() {
                 </NavLink>
               </div>
             ))}
+            <a href="/#present">
+              <ShieldCheck size={18} />
+              Guided simulation
+            </a>
           </nav>
           <div className="identity">
             <div className="avatar">{s.role[0].toUpperCase()}</div>
             <div>
               <b>{host ? "Presenter" : s.role}</b>
-              <small className="block">Demo session</small>
+              <small className="block">Trained workspace</small>
             </div>
             <button className="ml-auto" onClick={logout} aria-label="Sign out">
               <LogOut size={17} />
