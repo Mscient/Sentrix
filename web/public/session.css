@@ -1,0 +1,8 @@
+/* Self-hosted sign-in and optional model controls only. */
+#signin-form input{display:block;margin-top:8px;width:100%;border:1px solid #cdd8dd;box-shadow:var(--shadow);background:#fff;color:var(--ink);padding:13px 15px;font:inherit;font-weight:400;border-radius:9px}
+#signin-form .field{margin:16px 0}
+#login-error:not(:empty){color:#a63434;font-size:.925rem;margin-top:12px}
+.model-actions{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0}
+dialog.model-wide{width:min(1040px,calc(100vw - 26px))}
+.model-actions .btn{white-space:normal}
+#model-tool{display:block;min-width:0}

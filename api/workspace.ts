@@ -60,6 +60,7 @@ export async function initialise(
         inputs,
         clock: -15000,
         log: ["Opened run with " + active],
+        times: [-15000],
         cursor: 0,
         total: merchant ? 4 : 9,
       },
@@ -98,6 +99,7 @@ async function advance(tx: Tx, w: Workspace, finish: boolean) {
     const e = history[k.cursor++];
     await transfer(tx, w, e, "Posted", true);
     k.clock = e.t;
+    k.times?.push(k.clock);
     k.log.push(
       e.from + " → " + e.to + " · ₹" + e.amount.toLocaleString("en-IN"),
     );
@@ -108,9 +110,13 @@ async function advance(tx: Tx, w: Workspace, finish: boolean) {
     const p = detect(w.network.edges);
     if (p) {
       w.network.pattern = p;
+      k.times?.push(k.clock);
       k.log.push(p.id + " · Two paths converge at " + p.recipient);
       if (k.inputs.kind !== "late")
-        for (const b of banks) w.banks[b].indicator = p.id;
+        for (const b of banks) {
+          w.banks[b].indicator = p.id;
+          w.banks[b].indicatorExpires = p.expires;
+        }
     }
     await refreshProfile(w);
   }
@@ -166,12 +172,16 @@ async function evaluate(w: Workspace, onward = false): Promise<Decision> {
     from,
     to,
     rev: 1,
+    evidence: graph
+      ? { id: p!.id, rev: p!.version, age: at - p!.issued, expires: p!.expires }
+      : undefined,
     signal: graph ? p!.id + " v" + p!.version : reviewed ? "Reviewed" : "None",
     ms: +(performance.now() - start).toFixed(2),
     featureVersion: report.features,
     policy: report.policy,
   };
   b.decisions.push(d);
+  k.times?.push(at);
   k.log.push(d.ref + " · T " + T.score + " · " + d.outcome);
   return d;
 }
@@ -195,6 +205,7 @@ async function complete(tx: Tx, w: Workspace, d: Decision) {
       },
       d.outcome,
     );
+  k.times?.push(k.clock);
   k.log.push(
     d.ref +
       " · " +
@@ -211,6 +222,7 @@ async function complete(tx: Tx, w: Workspace, d: Decision) {
   if (k.inputs.kind === "late" && d.outcome === "Posted") {
     if (valid(w.network.pattern, 4000, "X")) {
       w.banks.A.late = true;
+      k.times?.push(4000);
       k.log.push("G-42 arrived after posting. Bank A opened a review.");
     }
     // P-205 is evaluated at 60 seconds, beyond the 59-second expiry.
@@ -335,6 +347,8 @@ export async function change(tx: Tx, auth: Auth, version: number, cmd: Action) {
       );
       p.version++;
       p.withdrawn = cmd.reason;
+      p.withdrawnAt = Date.now();
+      k.times?.push(k.clock);
       for (const b of banks) delete w.banks[b].indicator;
       k.log.push("G-42 withdrawn at revision " + p.version);
       break;
@@ -403,6 +417,7 @@ export async function change(tx: Tx, auth: Auth, version: number, cmd: Action) {
         409,
       );
       w.banks.A.referral = w.banks.B.referral = "Requested";
+      w.banks.B.referralReason = cmd.reason;
       break;
     case "ack":
       authorise(auth, "bankB");

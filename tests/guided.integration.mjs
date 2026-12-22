@@ -32,6 +32,13 @@ for (const role of ["customer", "bankA", "bankB", "bankC", "cfis"]) {
 const { customer, bankA, bankB, bankC, cfis } = seats;
 const read = (who = host) => request("workspace", who, { op: "read" });
 let snap = await read();
+if (snap.trained)
+  snap = await request("workspace", host, {
+    op: "source",
+    version: snap.version,
+    room: snap.room,
+    trained: false,
+  });
 const command = (op, fields = {}) => ({
   op,
   room: snap.room,
@@ -119,6 +126,82 @@ const after = await request("state", host);
 assert.equal(after.run, trained.run);
 assert.equal(after.active, trained.active);
 await act(host, "reset", { kind: "timely" });
+// The presenter selects the scoring engine once for all linked screens.
+await request("workspace", customer, command("source", { trained: true }), 403);
+await request(
+  "workspace",
+  host,
+  command("model", { command: { op: "follow" } }),
+  409,
+);
+const prior = command("pay");
+await act(host, "source", { trained: true });
+await request("workspace", customer, prior, 409);
+assert.equal((await read(bankA)).trained.role, "bankA");
+assert(!("network" in (await read(bankA)).trained));
+assert(!("banks" in (await read(cfis)).trained));
+assert(!("banks" in (await read(customer)).trained));
+await act(host, "model", {
+  command: {
+    op: "prepare",
+    inputs: {
+      mode: 3,
+      amount: 5000,
+      kind: "timely",
+      burst: 0,
+      device: 0,
+      location: 0,
+    },
+  },
+});
+await act(host, "start", { kind: "timely" });
+await act(host, "next");
+await act(host, "finish");
+assert.equal(snap.values.cfis.edges.length, 9);
+assert.equal((await act(customer, "pay")).customer.view, "ask");
+assert.equal((await act(customer, "refund")).customer.view, "stop");
+await act(customer, "report");
+const current = (await read(bankA)).values.banks.A;
+assert.equal(
+  current.decision.score,
+  (await request("state", bankA)).banks.A.decisions.at(-1).T.score,
+);
+assert.equal(current.queue[0].id, "A-017");
+await request(
+  "workspace",
+  bankA,
+  command("review", { ...review, id: "B-008" }),
+  409,
+);
+await act(bankA, "review", review);
+assert.equal(snap.values.banks.A.reviews["A-017"].finding, review.finding);
+assert(!JSON.stringify(await read(cfis)).includes(evidence));
+await act(bankA, "refer", { reason: "Customer dispute" });
+assert.equal(
+  (await read(bankB)).values.banks.B.transfer.reason,
+  "Customer dispute",
+);
+await act(bankB, "ack");
+await act(cfis, "withdraw", { reason: "Corrected model evidence" });
+assert.equal(snap.values.cfis.link.status, "Withdrawn");
+await act(host, "reset", { kind: "late" });
+await act(customer, "pay");
+const late = await read(bankB);
+assert.equal(
+  late.values.banks.B.onward.t,
+  late.trained.banks.B.decisions.at(-1).T.score,
+);
+await act(host, "reset", { kind: "offline" });
+assert.equal(snap.values.cfis.online, false);
+await act(host, "reset", { kind: "merchant" });
+assert.equal(snap.values.customer.amount, 19600);
+await act(host, "reset", { kind: "timely" });
+await act(host, "source", { trained: false });
+assert.equal(snap.trained, undefined);
+assert.equal(snap.values.customer.view, "ready");
+console.log(
+  "PASS single UI, shared engine selection, trained T/M, case review, privacy and all four scenarios.",
+);
 for (const role of Object.keys(seats)) {
   await request("seats", host, { role, revoke: true });
   await request("workspace", seats[role], { op: "read" }, 401);

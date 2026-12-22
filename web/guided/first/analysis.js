@@ -3,7 +3,7 @@ import {modes,stats} from './data.js'
 
 export function scorecard(s){
  const rows=['Local only','Registry','Network','Full replay'].map((v,i)=>[`<div class="row">${badge('V'+i,i===3?'green':'neutral',false)}<b>${v}</b></div>`,...[0,1,2,3].map(j=>j<=i?`<span class="check" aria-label="Included">${icon('Check',15)}</span>`:'<span class="muted" aria-label="Excluded">–</span>'),['What can one bank find?','Do reviewed flags help?','Do links reveal new risk?','Do prompts prevent harm?'][i]])
- return title('Scorecard','Compare all four configurations on the same payment history and daily review budget.',btn('Model releases','go:models','GitBranch')+'<a class="btn primary" href="/scorecard">Measured results</a>')+
+ return title('Scorecard','Compare all four configurations on the same payment history and daily review budget.',btn('Model releases','go:models','GitBranch'))+
  `<section class="panel">${cardHead('Layers3','System configurations',badge('Awaiting run','neutral'))}${simpleTable(['Configuration','Local models','Registry','Network','Intent check','Main question'],rows,'configuration')}</section>
  <div class="section-label"><h2>Results</h2>${tabs('stat',Object.keys(stats),s.stat,'Metric group')}</div>
  <section class="panel pad">
@@ -12,7 +12,7 @@ export function scorecard(s){
 }
 export function models(s){
  const account=s.model==='Account M',last=s.audit[0],restored=last?.to==='v1'
- return title('Model releases','Compare models using the same features and review capacity.',btn('View scorecard','go:scorecard','ChartColumn')+'<a class="btn primary" href="/models">Trained releases</a>')+
+ return title('Model releases','Compare models using the same features and review capacity.',btn('View scorecard','go:scorecard','ChartColumn'))+
  `<div class="trail-grid"><section class="panel">${cardHead('GitBranch',account?'Account model':'Payment model',tabs('model',['Payment T','Account M'],s.model,'Model type'))}
  <div class="pad">
  <div class="duo versions">${[1,2].map(v=>`<article class="soft"><div class="heading"><h2>v${v}</h2>${badge(v===1?'Active':'Candidate',v===1?'green':'blue')}</div><b>${v===1?'Current reference model':'Includes later reviews'}</b><p>Reviews available through day ${v===1?40:50}</p></article>`).join('')}</div>

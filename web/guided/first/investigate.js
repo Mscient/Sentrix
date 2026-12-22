@@ -33,7 +33,7 @@ function caseDetails(item,s){
  <hr><span class="eyebrow">Outgoing payment</span>
  <div class="amount">₹${item.amount}</div><p>To ${item.to}</p>
  ${note(`<b>${item.outcome}</b><p>${item.detail}</p>`,high?'red':'amber',high?'OctagonMinus':'Clock3')}
- ${kv([['Payment',mono(item.payment)],['Evidence',item.id==='A-017'&&s.signal?mono('G-42 / v12'):'Local only'],['Reviewer',reviewed?esc(reviewed.actor):'Unassigned']])}
+ ${kv([['Payment',mono(item.payment)],['Evidence',item.live&&s.signal?mono('G-42 / v'+s.signal.rev):'Local only'],['Reviewer',reviewed?esc(reviewed.actor):'Unassigned']])}
  <hr>${btn('Open decision trail','open:'+item.id,'ListTree','primary wide')}</aside>`
 }
 export function queue(s){
@@ -68,7 +68,7 @@ export function reviewSheet(s) {
  <div class="summary">${tile(r.risk==='High'?'OctagonMinus':'ShieldAlert',tone(r.risk))}<div><b>${r.payment} / ₹${r.amount}</b><p>${r.outcome}</p></div>${badge(r.risk+' risk',tone(r.risk))}</div>
  <form id="review-form">
  <fieldset><legend>Review outcome</legend><div class="choices">${findings.map(v=>`<label><input type="radio" name="finding" value="${v}" ${initial===v?'checked':''}>${v}</label>`).join('')}</div></fieldset>
- <label class="field">Evidence and reason<textarea required minlength="3" maxlength="800" name="reason" placeholder="Describe the evidence behind your decision…">${esc(prev?.reason??(r.id==='A-017'&&r.risk==='High'?'G-42 and the refund response explain the stop. Bank A still needs the customer’s account of what happened before it can confirm a scam.':''))}</textarea></label>
+ <label class="field">Evidence and reason<textarea required minlength="3" maxlength="${s.trained&&r.live?500:800}" name="reason" placeholder="Describe the evidence behind your decision…">${esc(prev?.reason??(!s.trained&&r.id==='A-017'&&r.risk==='High'?'G-42 and the refund response explain the stop. Bank A still needs the customer’s account of what happened before it can confirm a scam.':''))}</textarea></label>
  ${note('Only reviewed outcomes can enter training. Unresolved cases remain in review.','blue')}
  <p class="hint">Recorded with your reviewer ID, revision and time. Use fictional evidence only.</p>
  <div class="pair form-actions">${btn('Cancel','dismiss')}<button type="submit" class="btn primary">${icon('Check')} Save review</button></div>
@@ -79,6 +79,17 @@ function score(label,sub,score,breaks,colors,action,noteText){
  <div class="pair"><strong>${score} <small>/ 100</small></strong>${badge(action,'amber',false)}</div>
  <div class="meter">${colors.map((c,i)=>`<span style="width:${breaks[i+1]-breaks[i]}%;background:${c}"></span>`).join('')}<b style="left:${score}%"></b>
  ${breaks.map(v=>`<small style="left:${v}%;transform:translateX(-${v}%)">${v}</small>`).join('')}</div><p>${noteText}</p></section>`
+}
+export function scoredAccount(s){
+ const b=s.trained.banks.B,d=b.decisions.at(-1),m=b.profile?.M.score??d?.M.score
+ const t=d?.T.score
+ const activity=b.ledger.filter(e=>e.to==='X'||e.from==='X').map(e=>[e.t,e.ref,e.from+' → '+e.to,e.to==='X'?'+':'−',e.amount,e.to==='X'?'green':'neutral'])
+ if(d&&d.outcome!=='Posted')activity.push([d.at,d.ref,d.outcome,'',d.amount,'amber'])
+ return title('Account X','Bank B · Current run · Local account evidence',btn('Compare replays','scenario:refund','GitCompare')+btn('Bank dashboard','bankB','Pencil','primary'),badge(m>=80?'Review required':'Account profile',m>=80?'amber':'neutral'))+
+ `<div class="duo">${m!=null?score('Mule account risk','Account score M',m,[0,80,100],['#d6e4e6','#eaa440'],m>=80?'Review X':'Below threshold','Bank B opens a review at 80.'):note('Waiting for an account profile.') }${t!=null?score('Payment risk','Transaction score T',t,[0,40,75,100],['#80cfc1','#eaa440','#e77f90'],d.outcome,'The local score is '+d.initial+'.'):note('No outgoing payment request from X in this run.')}</div>
+ <div class="trail-grid account-grid"><div class="panel">${cardHead('ArrowLeftRight','Account activity','<small>X at Bank B</small>')}
+ <div class="activity">${activity.map(([at,ref,label,sign,amount,color])=>`<div class="transaction"><time>${new Date(36000000+at).toISOString().slice(11,19)}</time>${tile(sign==='+'?'ArrowDownLeft':'ArrowUpRight',color)}<div><b>${ref}</b><p>${label}</p></div><strong class="${color}-text">${sign}₹${amount.toLocaleString('en-IN')}</strong></div>`).join('')}</div></div>
+ <section class="panel">${cardHead('ShieldAlert','Bank B decision','','amber')}<div class="pad">${kv([['Shared input',d?.signal||'—'],['Payment status',d?.outcome||'No request'],['Account finding',b.reviews.filter(r=>r.task==='M').at(-1)?.finding||'Unreviewed']])}${note('Review X separately. The score alone does not confirm mule activity.','amber')}</div></section></div>`
 }
 export function account(s){
  const activity=[['By 09:59:55','4 incoming payments','New payers','+₹20,000','ArrowDownLeft','green'],['By 09:59:55','Transfer to Y','98% of those receipts','−₹19,600','ArrowUpRight','neutral'],['10:00:02','Payment P-204','From the student at Bank A','+₹5,000','ArrowDownLeft','green'],['10:01:00','New request to Y','Awaiting verification','₹4,900','Clock3','amber']]

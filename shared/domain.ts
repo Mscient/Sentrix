@@ -51,10 +51,21 @@ export const action = z.discriminatedUnion("op", [
       "report",
       "follow",
       "train",
-      "refer",
       "ack",
     ]),
   }),
+  z
+    .object({
+      op: z.literal("refer"),
+      reason: z
+        .enum([
+          "Suspicious payment to X",
+          "Customer dispute",
+          "Late shared warning",
+        ])
+        .optional(),
+    })
+    .strict(),
   z.object({
     op: z.literal("withdraw"),
     reason: z.string().trim().min(3).max(500),
@@ -113,6 +124,7 @@ export type Decision = Rule & {
   features: number[];
   rev: number;
   signal: string;
+  evidence?: { id: string; rev: number; age: number; expires: number };
   reply?: string;
   median: number | null;
   ms: number;
@@ -137,6 +149,8 @@ export type BankView = {
   reported?: boolean;
   late?: boolean;
   referral?: string;
+  referralReason?: string;
+  indicatorExpires?: number;
   indicator?: string;
 };
 export type Finding = {
@@ -161,6 +175,7 @@ export type Pattern = {
     count: number;
   }[];
   withdrawn?: string;
+  withdrawnAt?: number;
 };
 export type Network = {
   clock?: number;
@@ -183,6 +198,7 @@ export type Control = {
   model: string;
   clock: number;
   log: string[];
+  times?: number[];
   cursor: number;
   total: number;
   owner: Bank;

@@ -1,8 +1,8 @@
 import {io} from 'socket.io-client'
-import {api as http,message} from '../client'
+import {api as http,message,queries} from '../client'
 import {icon,btn,ib,tile,badge,note,choose,mono,esc,simpleTable} from './first/ui.js'
 import {modes,scenarios,statusOf} from './first/data.js'
-import {queue,caseArea,currentCase,reviewSheet,trail,account} from './first/investigate.js'
+import {queue,caseArea,currentCase,reviewSheet,trail,account,scoredAccount} from './first/investigate.js'
 import {replay} from './first/replay.js'
 import {scorecard,models} from './first/analysis.js'
 import {brand,login,roles,stamp,present,bankPage,upi,cfisPage,proof,controls} from './panels.js'
@@ -18,7 +18,12 @@ if(join){
  sessionStorage.removeItem('sx')
  history.replaceState(null,'',location.pathname)
 }
-let socket
+let socket,disposeTool
+function unmount(){
+ disposeTool?.()
+ disposeTool=undefined
+}
+sheet.addEventListener('close',()=>{if(!sheet.open)unmount()})
 let state,active,links={},pairBank,run=false,busy=false,polling=false,timer,playTimer,toastTimer,labOpen=false,modalVersion,locked=false,lastSuccess=Date.now()
 const selected=()=>state.values.banks?.[s.bank.at(-1)]
 const go=target=>{if(path()!==target)location.hash=target;else route()}
@@ -27,15 +32,15 @@ function say(message){
  toast.textContent=message;toast.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('visible'),3500)
 }
 function dialog(html,kind=''){
- sheet.className=kind
+ unmount();sheet.className=kind
  sheet.setAttribute('aria-labelledby','dialog-title')
  sheet.innerHTML='<section class="dialog-body">'+html+'<div role="status" id="sheet-error"></div></section>'
- modalVersion=state.version
+ modalVersion=state?.version
  if(!sheet.open)sheet.showModal()
 }
 const head=name=>`<div class="sheet-title"><h2 id="dialog-title">${name}</h2>${ib('Close','dismiss','X')}</div>`
 function lock(reason,signin=false){
- locked=true;clearTimeout(timer);clearInterval(playTimer);socket?.disconnect();state=null;run=false;links={};sheet.close();sheet.innerHTML='';document.body.classList.remove('nav-open')
+ unmount();queries.clear();locked=true;clearTimeout(timer);clearInterval(playTimer);socket?.disconnect();state=null;run=false;links={};sheet.close();sheet.innerHTML='';document.body.classList.remove('nav-open')
  if(labOpen){history.replaceState(null,'','/');location.reload();return}
  root.innerHTML=signin?login(reason):`<div class="access-error"><div class="brand">${brand}</div>${note(esc(reason),'amber','LockKeyhole')}<div class="actions">${btn('Retry','retry','RefreshCcw')+btn('Sign out','leave','LogOut','primary')}</div></div>`
 }
@@ -78,8 +83,11 @@ function update(snapshot){
  if(snapshot.unchanged||state&&state.room===snapshot.room&&state.version>snapshot.version)return
  const k=snapshot.values.control
  if(state&&state.room!==snapshot.room){location.reload();return}
- if(k&&state?.values.control?.number!==k.number){s.bank='Bank '+k.owner;s.caseId=null;s.selected=null;s.bucket='Open'}
- state=snapshot;s.host=state.role==='host'
+ const switched=!!state&&!!state.trained!==!!snapshot.trained
+ if(switched){run=false;sheet.close();clearFilters();s.caseId=null}
+ if(k&&(switched||state?.values.control?.number!==k.number)){s.bank='Bank '+k.owner;s.caseId=null;s.selected=null;s.bucket='Open'}
+ if(!state&&root.dataset.initialBank)s.bank='Bank '+root.dataset.initialBank
+ state=snapshot;s.trained=state.trained;s.host=state.role==='host'
  if(state.role.startsWith('bank'))s.bank='Bank '+state.role.at(-1)
  if(!k?.auto)run=false
  const b=selected()
@@ -99,7 +107,7 @@ function page(){
  case 'queue':return queue(s)
  case 'trail':{const c=currentCase(s);return !c?queue(s):c.live?proof(s,c,b):trail(s)}
  case 'replay':return `<div class="reference-bar">${choose('mode',modes.map((m,i)=>[i,'V'+i+' · '+m]),s.mode,'Policy version','SlidersHorizontal')}<small>Reference replay · Does not change this session</small></div>`+replay(s)
- case 'account':return '<div class="reference-bar">'+badge('Delayed scenario · Reference','blue')+'</div>'+account(s).replace('data-act="open:B-008"','data-act="bankB"').replace('Review case','Bank dashboard')
+ case 'account':return state.trained?scoredAccount(s):'<div class="reference-bar">'+badge('Delayed scenario · Reference','blue')+'</div>'+account(s).replace('data-act="open:B-008"','data-act="bankB"').replace('Review case','Bank dashboard')
  case 'models':s.audit=v.control.rollbacks.filter(r=>r.model===s.model);return models(s)
  case 'scorecard':return scorecard(s)
  case 'guide':return controls(s.host)
@@ -114,17 +122,16 @@ function render(){
  document.title=nav[active][0]+' · UPI Guard'
  const group=(label,items)=>`<div class="nav-group"><div class="eyebrow">${label}</div>${items.map(k=>`<a href="#${k}" data-link="${k}" aria-label="${nav[k][0]}" ${k===active?'aria-current="page"':''}>${icon(nav[k][1],18)}<span>${nav[k][0]}</span></a>`).join('')}</div>`
  const links=host?group('Workspace',['present','upi','bank','cfis'])+group('Investigation',['queue','trail','account'])+group('Evaluation',['replay','network','scorecard','models']):group('Your screen',bank?['bank','queue','trail']:[active==='guide'?defaults(role):active])
- const destination=({upi:'/upi',bank:'/bank/'+s.bank.at(-1),cfis:'/cfis',scorecard:'/scorecard',models:'/models',guide:host?'/access':'/live'})[active]||'/live'
  const profile=host?'Presenter':roles[role]
  const id=state.user
  const menu=`<aside class="sidebar"><a class="brand" href="#${defaults(role)}">${brand}</a>
- <button class="workspace-btn" data-act="profile" aria-label="Session details">${tile('LockKeyhole')}<span>${profile}<small>${host?'Guided session':'Assigned access'}</small></span>${icon('ChevronDown',16)}</button>
- <nav>${links}</nav><div class="nav-bottom"><a class="trained" href="${destination}" aria-label="Trained workspace" title="Open the trained models and their separate payment run">${icon('ChartColumn')}<span>Trained workspace</span></a><a href="#guide" ${active==='guide'?'aria-current="page"':''} aria-label="Controls and access">${icon('BookOpen')}<span>Controls & access</span></a></div></aside>`
+ <button class="workspace-btn" data-act="profile" aria-label="Session details">${tile('LockKeyhole')}<span>${profile}<small>${host?'Private session':'Assigned access'}</small></span>${icon('ChevronDown',16)}</button>
+ <nav>${links}</nav><div class="nav-bottom"><a href="#guide" ${active==='guide'?'aria-current="page"':''} aria-label="Controls and access">${icon('BookOpen')}<span>Controls & access</span></a></div></aside>`
  const header=`<header class="topbar"><div class="row">${ib('Toggle menu','menu','PanelLeft')}<span class="divider"></span><strong>UPI Guard</strong><span class="breadcrumb">${icon('ChevronRight',15)} ${nav[active][0]}</span></div>
- <div class="row">${badge('Guided simulation','green')}${host?ib('Manage screens','pair','Monitor'):''}<button class="profile" data-act="profile" aria-label="Session details and sign out"><span class="avatar">${icon('UserRound',18)}</span><b>${esc(profile)}</b>${icon('ChevronDown',15)}</button></div></header>`
+ <div class="row">${badge(state.trained?'Trained scores':'Simulation','green')}${host?ib('Manage screens','pair','Monitor'):''}<button class="profile" data-act="profile" aria-label="Session details and sign out"><span class="avatar">${icon('UserRound',18)}</span><b>${esc(profile)}</b>${icon('ChevronDown',15)}</button></div></header>`
  document.body.classList.toggle('nav-open',!!s.mobile)
  const last=document.activeElement,focus=last?.dataset?.input==='search',pos=focus?last.selectionStart:0
- root.innerHTML=`<div class="workspace ${s.fold?'collapsed':''} ${s.mobile?'mobile-menu':''}"><button class="scrim" aria-label="Close menu" data-act="menu"></button>${menu}<div class="main-area">${header}<main id="content">${page()}<footer class="desk-foot">${icon('LockKeyhole',15)} Synthetic data · Scripted scores · Design A, Rev 2 · ${esc(id.actor)}</footer></main></div></div>`
+ root.innerHTML=`<div class="workspace ${s.fold?'collapsed':''} ${s.mobile?'mobile-menu':''}"><button class="scrim" aria-label="Close menu" data-act="menu"></button>${menu}<div class="main-area">${header}<main id="content">${page()}${modelActions()}<footer class="desk-foot">${icon('LockKeyhole',15)} Synthetic data · Design A, Rev 2 · ${esc(id.actor)}</footer></main></div></div>`
  if(focus){const field=root.querySelector('[data-input=search]');field?.focus();field?.setSelectionRange(pos,pos)}
 }
 async function read(full=false){
@@ -134,7 +141,7 @@ async function read(full=false){
   const snap=await api('read',{},full)
   if(locked||busy)return
   if(snap.expired){location.reload();return}
-  if(full&&state&&snap.room===state.room&&snap.version===state.version)return
+  if(full&&state&&snap.room===state.room&&snap.version===state.version&&snap.values?.cfis?.edges.length===state.values.cfis?.edges.length)return
   if(!state&&lab()&&snap.role==='host'){
    state=snap;labOpen=true
    for(const el of document.querySelectorAll('link[rel="stylesheet"]'))el.disabled=true
@@ -156,8 +163,8 @@ async function act(op,fields={},msg=''){
  try{
   const data=await api(op,fields)
   if(locked)return
-  if(sheet.open&&!sheet.classList.contains('pair-dialog'))sheet.close()
-  update(data);if(msg)say(msg)
+  if(sheet.open&&!sheet.classList.contains('pair-dialog')&&op!=='model')sheet.close()
+  update(data);if(msg)say(msg);return data
  }catch(e){
   run=false;if(!locked){say(e.message);if(e.code===409||e.code===403){sheet.close();setTimeout(()=>read(true),30)}}
  }finally{busy=false;schedule()}
@@ -171,10 +178,50 @@ window.addEventListener('hashchange',e=>{if(labOpen&&lab())return;if(labOpen)e.s
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 window.addEventListener('pagehide',()=>{if(!labOpen){root.replaceChildren();sheet.replaceChildren()}})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state)read()})
+const toolNames={inputs:'Change payment inputs',graph:'Interactive transfer graph',explain:'Model explanations',explore:'Payment explorer',benchmark:'Measured results',releases:'Trained releases',batch:'Trained model playback'}
+function modelActions(){
+ if(!state.trained)return ''
+ const b=state.trained.banks?.[s.bank.at(-1)]
+ const buttons=[]
+ const tool=(id,label=toolNames[id])=>buttons.push(btn(label,'tool:'+id,'ChartColumn'))
+ if(active==='present'){
+  tool('inputs','Inputs')
+  if(state.trained.network.registry.some(x=>x.category==='confirm'&&x.target==='X'&&x.expires>Date.now()))
+   buttons.push(btn('Test reviewed payee','follow','ShieldCheck'))
+ }
+ if(active==='bank'||active==='trail'){
+  tool('explore','Explore payments')
+  if(b?.decisions.length||b?.profile)tool('explain')
+ }
+ if(active==='cfis')tool('graph')
+ if(active==='models')tool('releases')
+ if(active==='scorecard')tool('benchmark')
+ const bankB=state.trained.banks?.B
+ if((active==='account'||active==='bank'&&s.bank==='Bank B')&&bankB?.canReview&&bankB.profile?.M.score>=80)
+  buttons.push(btn('Review account X','review-account','UserRoundCheck'))
+ return buttons.length?'<div class="model-actions">'+buttons.join('')+'</div>':''
+}
+async function tool(id){
+ const snapshot=state.trained
+ if(!snapshot||!Object.hasOwn(toolNames,id))return
+ const bank=s.bank.at(-1)
+ if((id==='explain'||id==='explore')?!snapshot.banks?.[bank]:id==='graph'?!snapshot.network:!s.host)return
+ const {mountTool}=await import('../main')
+ if(state?.trained!==snapshot||locked)return
+ dialog(head(toolNames[id])+'<div id="model-tool"></div>',id==='inputs'?'':'model-wide')
+ disposeTool=mountTool($('model-tool'),{tool:id,bank,snapshot,close:()=>sheet.close(),submit:async command=>{
+  if(modalVersion!==state.version){sheet.close();say('The run changed. Reopen these controls.');return}
+  const next=await act('model',{command})
+  modalVersion=state?.version
+  return next?.trained
+ }})
+}
 function profile(){
  dialog(head('Session details')+`<p>${esc(state.user.name)} · ${roles[state.role]}</p>${note('Your workspace expires by '+stamp(state.expires)+' IST. Assigned screens can be revoked earlier.','green','KeyRound')}<div class="stack session-tools">
  ${s.host?btn('Manage screens','pair','Monitor')+btn('Access log','audit','History'):btn('Leave this screen','leave','LogOut')}
- <a class="btn primary" data-act="logout" href="/">${icon('LogOut')} Sign out</a></div>`)
+ ${s.host?btn(state.trained?'Use original replay':'Use trained scores','source','Activity')+note('Scoring changes for all connected screens. The original replay uses fixed examples. Trained scores use your local models. Each run keeps its own decisions.','neutral','Info'):''}
+ ${s.host&&state.trained?btn('Trained model playback','tool:batch','ChartColumn'):''}
+ <a class="btn primary" data-act="logout"  href="/">${icon('LogOut')} Sign out</a></div>`)
 }
 const targets=()=>['customer',pairBank,'cfis']
 async function pair(){
@@ -195,7 +242,7 @@ async function pair(){
 }
 async function accessLog(){
  const {rows}=await api('audit')
- dialog(head('Access log')+'<p>Latest 80 workspace reads and actions · IST</p>'+simpleTable(['Time','Session','Role','Action','Run'],rows.map(r=>[stamp(r.at),esc(r.actor),roles[r.role],esc(r.verb),r.run])),'pair-dialog')
+ dialog(head('Access log')+'<p>Latest 80 workspace reads and actions · IST</p>'+simpleTable(['Time','Account','Role','Action','Revision'],rows.map(r=>[stamp(r.at),esc(r.actor),roles[r.role]||esc(r.role),esc(r.verb),r.verb.match(/^(?:Guided|Trained) r(\d+)/)?.[1]||'—'])),'pair-dialog')
 }
 function changeBank(name){
  if(!s.host)return
@@ -209,13 +256,14 @@ function openCase(id){
 }
 function form(op){
  const refer=op==='refer'
- dialog(head(refer?'Request Bank B review':'Withdraw G-42')+`<p>${refer?'Send only the X token and a reason category. Bank B investigates its own account.':'Publish version 13 for all affected indicators. This preserves the decision evidence already recorded.'}</p>
+ dialog(head(refer?'Request Bank B review':'Withdraw G-42')+`<p>${refer?'Send only the X token and a reason category. Bank B investigates its own account.':'Publish version '+(state.values.cfis.link.version+1)+' for all affected indicators. This preserves the decision evidence already recorded.'}</p>
  <form id="reason-form" data-op="${op}">${refer?'<label class="field">Reason category<select name="reason"><option>Suspicious payment to X</option><option>Customer dispute</option><option>Late shared warning</option></select></label>':'<label class="field">Correction reason<textarea name="reason" minlength="3" maxlength="800" required placeholder="Which evidence changed?"></textarea></label>'}
  <div class="pair form-actions">${btn('Cancel','dismiss')}<button class="btn primary" type="submit">${refer?'Request review':'Confirm withdrawal'}</button></div></form>`)
 }
 let pairing=false
 async function dispatch(input,e){
  const [a,b,c]=input.split(':')
+ if(a==='signin'){root.innerHTML=login('',true);$('signin-form').elements.key.focus();return}
  if(a==='retry'){location.reload();return}
  if(a==='leave'||a==='logout'){
   e.preventDefault()
@@ -229,6 +277,15 @@ async function dispatch(input,e){
  switch(a){
  case 'dismiss':sheet.close();return
  case 'profile':profile();return
+ case 'source':return act('source',{trained:!state.trained})
+ case 'tool':return tool(b)
+ case 'follow':return act('model',{command:{op:'follow'}})
+ case 'review-account':{
+  dialog(head('Review account X')+`<form id="account-form">
+  <label class="field">Finding <select name="finding"><option value="open">Leave unresolved</option><option value="confirm">Confirm mule interval</option><option value="clear">Clear alert</option></select></label>
+  <label class="field">Evidence<textarea name="reason" minlength="3" maxlength="500" required></textarea></label>
+  <button class="btn primary" type="submit">Save review</button></form>`,'drawer');return
+ }
  case 'menu':if(innerWidth<=850)s.mobile=!s.mobile;else s.fold=!s.fold;break
  case 'pair':pairBank='bank'+(state.values.control?.owner||'A');return pair()
  case 'refresh':return pair()
@@ -248,7 +305,7 @@ async function dispatch(input,e){
   if(!s.host)return
   const {control,cfis,banks}=state.values
   const {logs,ref,number,kind,comparison,owner}=control
-  const trace={synthetic:true,revision:state.version,run:number,scenario:kind,ref,comparison,logs,decision:banks[owner].decision,onward:banks.B.onward,cfis}
+  const trace={synthetic:true,...(state.trained?{modelRun:state.trained}:{}),revision:state.version,run:number,scenario:kind,ref,comparison,logs,decision:banks[owner].decision,onward:banks.B.onward,cfis}
   const link=document.createElement('a')
   link.href=URL.createObjectURL(new Blob([JSON.stringify(trace,null,2)],{type:'application/json'}))
   link.download='UPI-Guard-'+ref+'-run-'+number+'.json'
@@ -270,7 +327,7 @@ async function dispatch(input,e){
  case 'finish':run=false;return act(a)
  case 'next':run=false;return act(a)
  case 'pay':case 'send':case 'cancel':case 'refund':case 'ack':return act(a)
- case 'report':return act(a,{},'Report sent to Bank A.')
+ case 'report':return act(a,{},'Report sent to Bank '+(state.values.customer.merchant?'B':'A')+'.')
  case 'withdraw':case 'refer':form(a);return
  case 'open':openCase(b);return
  case 'review':dialog(reviewSheet(s),'drawer');return
@@ -323,6 +380,9 @@ document.addEventListener('submit',e=>{
  }
  if(!state)return
  if(sheet.open&&modalVersion!==state.version){sheet.close();say('Session updated. Open the latest case and try again.');return}
+ if(f.id==='account-form'){
+  act('model',{command:{op:'review',task:'M',bank:'B',...data}}).then(result=>{if(result){sheet.close();say('Account review recorded.')}})
+ }
  if(f.id==='review-form'){
   const id=currentCase(s).id
   act('review',{...data,id,bank:s.bank.at(-1)},'Review recorded.').then(()=>{s.bucket=statusOf(s.reviews[id]);s.selected=id})
@@ -340,12 +400,18 @@ else{
   if(polling||busy)setTimeout(()=>read(),350)
   else read()
  })
- socket.on('connect',()=>{if(state)read()})
+ socket.on('workspace:changed',()=>{
+  if(!state?.trained)return
+  queries.invalidateQueries({queryKey:['admin']})
+  if(busy||polling)setTimeout(()=>read(true),500)
+  else read(true)
+ })
+ socket.on('connect',()=>{if(state)read(true)})
  socket.on('disconnect',why=>{if(why==='io server disconnect')endSession('Session expired or revoked.')})
  void read(true)
  // Socket events are the fast path. Periodic reads recover missed updates.
  setInterval(()=>{
   if(locked||!state||run)return
-  if(!socket.connected||Date.now()-lastSuccess>8000)read()
+  if(!socket.connected||Date.now()-lastSuccess>8000)read(!!state.trained&&!!state.values.cfis)
  },2000)
 }

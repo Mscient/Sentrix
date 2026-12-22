@@ -239,7 +239,10 @@ app.post("/api/workspace", async (req, res) => {
       write || body.version === undefined,
     ),
   );
-  if (write) io.emit("guided:changed");
+  if (write) {
+    io.emit("guided:changed");
+    void jobs.pump();
+  }
 });
 app.get("/api/state", async (_req, res) => {
   res.json(await guarded(res, view));

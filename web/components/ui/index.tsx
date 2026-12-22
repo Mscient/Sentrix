@@ -1,6 +1,6 @@
-import { type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Dialog as Primitive, Slot } from "radix-ui";
+import { Slot } from "radix-ui";
 import { X } from "lucide-react";
 import { cn } from "./utils";
 const buttonVariants = cva(
@@ -69,40 +69,34 @@ export function Modal({
   title,
   children,
   onClose,
-  wide = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
-  wide?: boolean;
 }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
   return (
-    <Primitive.Root
-      open
-      onOpenChange={(o) => {
-        if (!o) onClose();
-      }}
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      aria-label={title}
+      className="confirm-release"
     >
-      <Primitive.Portal>
-        <Primitive.Overlay className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-xs" />
-        <Primitive.Content
-          aria-describedby={undefined}
-          className={cn(
-            "fixed left-1/2 top-1/2 z-50 grid max-h-[88vh] w-[94vw] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl",
-            wide && "max-w-4xl",
-          )}
+      <div className="line">
+        <h2>{title}</h2>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label="Close confirmation"
+          onClick={() => ref.current?.close()}
         >
-          <div className="line">
-            <Primitive.Title>{title}</Primitive.Title>
-            <Primitive.Close asChild>
-              <Button size="icon" variant="ghost" aria-label="Close">
-                <X />
-              </Button>
-            </Primitive.Close>
-          </div>
-          {children}
-        </Primitive.Content>
-      </Primitive.Portal>
-    </Primitive.Root>
+          <X />
+        </Button>
+      </div>
+      {children}
+    </dialog>
   );
 }

@@ -10,17 +10,10 @@ import {
   YAxis,
   Cell,
 } from "recharts";
-import {
-  GitBranch,
-  KeyRound,
-  Monitor,
-  UserPlus,
-  History,
-  RefreshCw,
-} from "lucide-react";
-import { type Report, type Admin, roles, banks, modes } from "../shared/domain";
+import { GitBranch, KeyRound, History, RefreshCw } from "lucide-react";
+import { type Report, type Admin, banks, modes } from "../shared/domain";
 import { Card, Button, Modal } from "./components/ui";
-import { api, get, pct, useWorkspace, message } from "./client";
+import { get, pct, useWorkspace } from "./client";
 export function Scorecard() {
   const { data: r, isError } = useQuery({
     queryKey: ["benchmark"],
@@ -214,38 +207,17 @@ export function Scorecard() {
     </div>
   );
 }
-export function Management({ access = false }: { access?: boolean }) {
+export function Management() {
   const { s, act, busy } = useWorkspace();
-  const { data, isError, refetch } = useQuery({
+  const [target, select] = useState("");
+  const { data, isError } = useQuery({
     queryKey: ["admin"],
     queryFn: () => get<Admin>("/admin"),
+    refetchInterval: (q) =>
+      ["running", "pending"].includes(q.state.data?.job?.status || "")
+        ? 2500
+        : false,
   });
-  const [links, set] = useState<Record<string, string>>({}),
-    [error, fail] = useState(""),
-    [target, select] = useState("");
-  const [changingSeats, setChangingSeats] = useState(false);
-  const updateSeats = async (targets: string[], revoke = false) => {
-    if (changingSeats || !targets.length) return;
-    setChangingSeats(true);
-    fail("");
-    try {
-      for (const role of targets) {
-        const { data } = await api.post("/seats", { role, revoke });
-        set((old) => ({
-          ...old,
-          [role]: revoke ? "" : location.origin + "/live#join/" + data.invite,
-        }));
-      }
-    } catch (e) {
-      fail(message(e));
-    } finally {
-      // The next action must use the seats after this operation, including
-      // any invitations already created if a later request failed.
-      const result = await refetch();
-      if (result.isError) fail("Reload to check which screens are connected.");
-      setChangingSeats(false);
-    }
-  };
   if (!data)
     return (
       <p>{isError ? "Administration unavailable" : "Loading controls…"}</p>
@@ -254,261 +226,152 @@ export function Management({ access = false }: { access?: boolean }) {
   const training = ["pending", "running"].includes(data.job?.status || "");
   return (
     <div className="stack">
-      {access ? (
-        <>
-          <Card className="panel">
-            <div className="line flex-wrap gap-3">
-              <h3>
-                <Monitor />
-                Connect screens
-              </h3>
-              <Button
-                disabled={changingSeats}
-                onClick={() =>
-                  updateSeats(
-                    ["customer", "bankA", "cfis"].filter(
-                      (r) => !data.seats.some((x) => x.role === r),
-                    ),
-                  )
-                }
-              >
-                <UserPlus />
-                Create missing links
-              </Button>
-            </div>
-            <p>
-              Open each link on this computer in a separate tab. An unused link
-              lasts ten minutes. It grants one role for up to two hours.
-            </p>
-            {roles.map((r) => {
-              const current = data.seats.find((x) => x.role === r);
-              return (
-                <div className="case flex-wrap" key={r}>
-                  <b>
-                    {r === "customer"
-                      ? "User UPI"
-                      : r === "cfis"
-                        ? "CFIS dashboard"
-                        : "Bank " + r.at(-1)}
-                  </b>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {current ? (
-                      <>
-                        <small>
-                          {current.claimed ? "Connected" : "Awaiting claim"}
-                        </small>
-                        {links[r] && !current.claimed && (
-                          <>
-                            <Button size="sm" variant="outline" asChild>
-                              <a
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                href={links[r]}
-                              >
-                                Open screen
-                              </a>
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={async () => {
-                                try {
-                                  await navigator.clipboard.writeText(links[r]);
-                                  fail("Link copied");
-                                } catch {
-                                  fail("Use Open screen in a new tab.");
-                                }
-                              }}
-                            >
-                              Copy link
-                            </Button>
-                          </>
-                        )}
+      <Card className="panel">
+        <div className="line flex-wrap gap-2">
+          <h3>
+            <GitBranch />
+            Release history
+          </h3>
+          <Button
+            disabled={busy || training}
+            onClick={() => act({ op: "train" })}
+          >
+            <RefreshCw />
+            {training ? "Training…" : "Train candidate"}
+          </Button>
+        </div>
+        <p>
+          Resolve an investigation first. Training uses the latest confirmed or
+          cleared review for each task. The selected bundle applies to the next
+          run.
+        </p>
+        {data.job && (
+          <div className="notice">
+            {data.job.status} · {data.job.message}
+          </div>
+        )}
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Mean validation AP</th>
+                <th>Review examples</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.releases.map((r) => {
+                const current = r.name === s.active,
+                  prev = r.name === s.previous,
+                  allowed = prev || r.score >= active.score;
+                return (
+                  <tr key={r.name}>
+                    <td>{r.name}</td>
+                    <td>{r.score.toFixed(5)}</td>
+                    <td>
+                      {Object.values(r.fit).reduce(
+                        (n, a) => n + a.T.extraReviews + a.M.extraReviews,
+                        0,
+                      )}
+                    </td>
+                    <td>
+                      {current
+                        ? "Active"
+                        : prev
+                          ? "Previous"
+                          : allowed
+                            ? "Eligible"
+                            : "Below active"}
+                    </td>
+                    <td>
+                      {!current && (
                         <Button
                           size="sm"
-                          variant="ghost"
-                          disabled={changingSeats}
-                          onClick={() => updateSeats([r], true)}
+                          variant="outline"
+                          disabled={!allowed}
+                          onClick={() => select(r.name)}
                         >
-                          Revoke
+                          {prev ? "Roll back" : "Activate"}
                         </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={changingSeats}
-                        onClick={() => updateSeats([r])}
-                      >
-                        <KeyRound />
-                        Create link
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-            {error && <p>{error}</p>}
-          </Card>
-        </>
-      ) : (
-        <>
-          <Card className="panel">
-            <div className="line flex-wrap gap-2">
-              <h3>
-                <GitBranch />
-                Release history
-              </h3>
-              <Button
-                disabled={busy || training}
-                onClick={() => act({ op: "train" })}
-              >
-                <RefreshCw />
-                {training ? "Training…" : "Train candidate"}
-              </Button>
-            </div>
-            <p>
-              Resolve an investigation first. Training uses the latest confirmed
-              or cleared review for each task. The selected bundle applies to
-              the next run.
-            </p>
-            {data.job && (
-              <div className="notice">
-                {data.job.status} · {data.job.message}
-              </div>
-            )}
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Model</th>
-                    <th>Mean validation AP</th>
-                    <th>Review examples</th>
-                    <th>Status</th>
-                    <th>Action</th>
+                      )}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {data.releases.map((r) => {
-                    const current = r.name === s.active,
-                      prev = r.name === s.previous,
-                      allowed = prev || r.score >= active.score;
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <Card className="panel">
+        <h3>Training support</h3>
+        <p>
+          Calibration days 51–60 · Validation days 61–75 · Held-out days 76–90
+        </p>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                {[
+                  "Release",
+                  "Bank",
+                  "Task",
+                  "Examples",
+                  "Positive",
+                  "Calibration",
+                  "Validation AP",
+                ].map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.releases.flatMap((r) =>
+                banks.flatMap((b) =>
+                  (["T", "M"] as const).map((task) => {
+                    const a = r.fit[b][task];
                     return (
-                      <tr key={r.name}>
+                      <tr key={r.name + b + task}>
                         <td>{r.name}</td>
-                        <td>{r.score.toFixed(5)}</td>
-                        <td>
-                          {Object.values(r.fit).reduce(
-                            (n, a) => n + a.T.extraReviews + a.M.extraReviews,
-                            0,
-                          )}
-                        </td>
-                        <td>
-                          {current
-                            ? "Active"
-                            : prev
-                              ? "Previous"
-                              : allowed
-                                ? "Eligible"
-                                : "Below active"}
-                        </td>
-                        <td>
-                          {!current && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={!allowed}
-                              onClick={() => select(r.name)}
-                            >
-                              {prev ? "Roll back" : "Activate"}
-                            </Button>
-                          )}
-                        </td>
+                        <td>{b}</td>
+                        <td>{task}</td>
+                        <td>{a.fit}</td>
+                        <td>{a.positives}</td>
+                        <td>{a.calibration}</td>
+                        <td>{pct(a.validationAP)}</td>
                       </tr>
                     );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-          <Card className="panel">
-            <h3>Training support</h3>
-            <p>
-              Calibration days 51–60 · Validation days 61–75 · Held-out days
-              76–90
-            </p>
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      "Release",
-                      "Bank",
-                      "Task",
-                      "Examples",
-                      "Positive",
-                      "Calibration",
-                      "Validation AP",
-                    ].map((h) => (
-                      <th key={h}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.releases.flatMap((r) =>
-                    banks.flatMap((b) =>
-                      (["T", "M"] as const).map((task) => {
-                        const a = r.fit[b][task];
-                        return (
-                          <tr key={r.name + b + task}>
-                            <td>{r.name}</td>
-                            <td>{b}</td>
-                            <td>{task}</td>
-                            <td>{a.fit}</td>
-                            <td>{a.positives}</td>
-                            <td>{a.calibration}</td>
-                            <td>{pct(a.validationAP)}</td>
-                          </tr>
-                        );
-                      }),
-                    ),
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-          {target && (
-            <Modal title={"Switch to " + target} onClose={() => select("")}>
-              <form
-                className="stack"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (
-                    await act({
-                      op: "release",
-                      name: target,
-                      reason: String(
-                        new FormData(e.currentTarget).get("reason"),
-                      ),
-                    })
-                  )
-                    select("");
-                }}
-              >
-                <label>
-                  Reason
-                  <textarea
-                    required
-                    minLength={3}
-                    maxLength={500}
-                    name="reason"
-                  />
-                </label>
-                <Button disabled={busy}>Confirm switch</Button>
-              </form>
-            </Modal>
-          )}
-        </>
+                  }),
+                ),
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      {target && (
+        <Modal title={"Switch to " + target} onClose={() => select("")}>
+          <form
+            className="stack"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (
+                await act({
+                  op: "release",
+                  name: target,
+                  reason: String(new FormData(e.currentTarget).get("reason")),
+                })
+              )
+                select("");
+            }}
+          >
+            <label>
+              Reason
+              <textarea required minLength={3} maxLength={500} name="reason" />
+            </label>
+            <Button disabled={busy}>Confirm switch</Button>
+          </form>
+        </Modal>
       )}
       <Card className="panel">
         <h3>

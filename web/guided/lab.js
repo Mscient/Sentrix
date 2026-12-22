@@ -153,7 +153,6 @@ function exportMenu(){
  <div class="exports">
  ${btn('Transaction log · CSV','csv','FileSpreadsheet','outline full')}
  ${btn('Simulation results · JSON','json','FileJson','outline full')}
- <a class="btn outline full" href="/scale">${icon('Activity')}Trained model playback</a>
  <a class="btn main full" href="./UPI-Guard-Lab.zip" download="UPI-Guard-Lab.zip">${icon('FolderCode')}Frontend source · ZIP</a></div>
  <p>The CSV contains up to 2,000 recent requests. JSON includes both sets of totals, configuration and the latest guided incidents. The ZIP includes the source, tests and a setup guide.</p>`)
 }

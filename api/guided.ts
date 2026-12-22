@@ -1,8 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { audit, check, Fault, json, type Auth, type Tx } from "./db";
+import {
+  audit,
+  check,
+  Fault,
+  json,
+  getRoom,
+  type Auth,
+  type Tx,
+  type Room,
+} from "./db";
 import { freshRoom, project, transition } from "./guided/room.mjs";
 
+import { action, defaults, type Action } from "../shared/domain";
+import { change, view, authorise } from "./workspace";
+import { dashboard, trainedId, type Demo } from "./dashboard";
+import { findings } from "./guided/fixtures.js";
 const views = [
   "present",
   "bank",
@@ -21,6 +34,8 @@ export const guidedRequest = z
   .object({
     op: z.enum([
       "read",
+      "source",
+      "model",
       "start",
       "reset",
       "next",
@@ -36,6 +51,8 @@ export const guidedRequest = z
       "ack",
       "rollback",
     ]),
+    trained: z.boolean().optional(),
+    command: action.optional(),
     room: z.string().uuid().optional(),
     version: z.number().int().positive().optional(),
     view: z.enum(views).catch("present"),
@@ -48,6 +65,68 @@ export const guidedRequest = z
     to: z.enum(["v1", "v2"]).optional(),
   })
   .strict();
+
+type Request = z.infer<typeof guidedRequest>;
+
+// Actions from the original controls use the existing trained command pipeline.
+// Rehearsals and static example cases continue to use the reference history.
+async function modelAction(
+  tx: Tx,
+  a: Auth,
+  room: Room,
+  body: Request,
+): Promise<Action | null> {
+  const { op } = body;
+  if (op === "model") {
+    check(
+      body.command &&
+        ["prepare", "train", "release", "follow", "review"].includes(
+          body.command.op,
+        ),
+      "Unsupported model operation",
+      400,
+    );
+    return body.command;
+  }
+  if (op === "start" || op === "reset") {
+    check(body.kind, "Choose a scenario.", 400);
+    const prev = room.state.control.inputs;
+    const inputs =
+      body.kind === prev.kind
+        ? prev
+        : {
+            ...defaults,
+            kind: body.kind,
+            amount: body.kind === "merchant" ? 19600 : 5000,
+          };
+    return { op: "prepare", inputs, step: op === "start" };
+  }
+  if (op === "rollback") return null;
+  if (op === "review") {
+    if (!["A-017", "B-008", "B-009"].includes(body.id || "")) return null;
+    check(body.bank && body.finding, "Missing review details", 400);
+    authorise(a, "bank" + body.bank);
+    const d = (await view(tx, a)).banks?.[body.bank]?.decisions.at(-1);
+    check(
+      d && body.id === trainedId(body.bank, d),
+      "Select an active payment",
+      409,
+    );
+    const finding = ["confirm", "clear", "open"][
+      findings.indexOf(body.finding)
+    ];
+    return action.parse({
+      op,
+      bank: body.bank,
+      task: "T",
+      finding,
+      reason: body.reason,
+    });
+  }
+  return action.parse(
+    op === "withdraw" || op === "refer" ? { op, reason: body.reason } : { op },
+  );
+}
 
 // A separate event history keeps scripted examples and rehearsal labels out of
 // the trained workspace's ledger, outbox, release history and training set.
@@ -65,7 +144,7 @@ export async function guided(
   expires: Date,
   body: z.infer<typeof guidedRequest>,
 ) {
-  const { op, view } = body;
+  const { op, view: screen } = body;
   const now = Date.now();
   const where = { id: 1 };
   let row = await tx.guided.findUnique({ where });
@@ -85,30 +164,59 @@ export async function guided(
       update: initial,
     });
   }
-  const matches = body.room === row.room && body.version === row.version;
-  if (op === "read" && matches) return { unchanged: true };
-
+  const demo = row.state as unknown as Demo;
   const actor = a.id.slice(0, 8);
-  let data = row.state;
-  let version = row.version;
+  let room = demo.trained ? await getRoom(tx) : undefined;
+  // One revision for the shared screen, including a change to either engine.
+  let version = row.version + (room?.version ?? 0);
+  const matches = body.room === row.room && body.version === version;
+  if (op === "read" && matches) return { unchanged: true };
+  let data = demo;
   if (op !== "read") {
     check(matches, "This screen changed. Check the newest result.", 409);
-    try {
-      data = transition(data, a.role, op, body, actor, now);
-    } catch (e) {
-      if (e instanceof Error && "status" in e && typeof e.status === "number")
-        throw new Fault(e.message, e.status);
-      throw e;
+    if (op === "source") {
+      authorise(a);
+      check(body.trained !== undefined, "Select a scoring source.", 400);
+      data.trained = body.trained;
+      room = data.trained ? await getRoom(tx) : undefined;
+      // Keep revisions monotonic when returning to the reference replay.
+      row.version = version + 1;
+      await tx.guided.update({
+        where,
+        data: { version: row.version, state: json(data) },
+      });
+    } else {
+      check(room || op !== "model", "Choose trained scoring first.", 409);
+      const command = room ? await modelAction(tx, a, room, body) : null;
+      if (command && room) {
+        await change(tx, a, room.version, command);
+        room = await getRoom(tx);
+      } else {
+        try {
+          data = transition(data, a.role, op, body, actor, now);
+        } catch (e) {
+          if (
+            e instanceof Error &&
+            "status" in e &&
+            typeof e.status === "number"
+          )
+            throw new Fault(e.message, e.status);
+          throw e;
+        }
+        await tx.guided.update({
+          where,
+          data: { version: ++row.version, state: json(data) },
+        });
+      }
     }
-    await tx.guided.update({
-      where,
-      data: { state: json(data), version: ++version },
-    });
+    version = row.version + (room?.version ?? 0);
   }
-  const values = project(data, a.role);
+  const trained = room ? await view(tx, a) : undefined;
+  const values =
+    trained && room ? dashboard(trained, room, data) : project(data, a.role);
   const detail =
     op === "read"
-      ? "Read " + view
+      ? "Read " + screen
       : op === "review"
         ? "Review " + body.id
         : op === "rollback"
@@ -117,11 +225,13 @@ export async function guided(
   await audit(
     tx,
     a,
-    (data as { n: number }).n,
-    `Guided r${version} · ${detail}`,
+    room?.run ?? data.n,
+    `${room ? "Trained" : "Guided"} r${version} · ${detail}`,
   );
-  for (const r of values.cfis?.registry || [])
-    Object.assign(r, { expires: +row.expires });
+  if (!trained)
+    for (const r of (values.cfis as { registry?: object[] } | undefined)
+      ?.registry || [])
+      Object.assign(r, { expires: +row.expires });
   return {
     role: a.role,
     room: row.room,
@@ -129,5 +239,6 @@ export async function guided(
     expires: Math.min(+expires, +row.expires),
     user: { name: "Session " + actor, actor },
     values,
+    trained,
   };
 }
