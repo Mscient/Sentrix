@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { type Report, type Admin, roles, banks, modes } from "../shared/domain";
 import { Card, Button, Modal } from "./components/ui";
-import { api, get, pct, useWorkspace, invalidate, message } from "./client";
+import { api, get, pct, useWorkspace, message } from "./client";
 export function Scorecard() {
   const { data: r, isError } = useQuery({
     queryKey: ["benchmark"],
@@ -216,24 +216,34 @@ export function Scorecard() {
 }
 export function Management({ access = false }: { access?: boolean }) {
   const { s, act, busy } = useWorkspace();
-  const { data, isError } = useQuery({
+  const { data, isError, refetch } = useQuery({
     queryKey: ["admin"],
     queryFn: () => get<Admin>("/admin"),
   });
   const [links, set] = useState<Record<string, string>>({}),
     [error, fail] = useState(""),
     [target, select] = useState("");
-  const seat = async (role: string, revoke = false) => {
+  const [changingSeats, setChangingSeats] = useState(false);
+  const updateSeats = async (targets: string[], revoke = false) => {
+    if (changingSeats || !targets.length) return;
+    setChangingSeats(true);
+    fail("");
     try {
-      const { data } = await api.post("/seats", { role, revoke });
-      set((old) => ({
-        ...old,
-        [role]: revoke ? "" : location.origin + "/live#join/" + data.invite,
-      }));
-      fail("");
-      await invalidate();
+      for (const role of targets) {
+        const { data } = await api.post("/seats", { role, revoke });
+        set((old) => ({
+          ...old,
+          [role]: revoke ? "" : location.origin + "/live#join/" + data.invite,
+        }));
+      }
     } catch (e) {
       fail(message(e));
+    } finally {
+      // The next action must use the seats after this operation, including
+      // any invitations already created if a later request failed.
+      const result = await refetch();
+      if (result.isError) fail("Reload to check which screens are connected.");
+      setChangingSeats(false);
     }
   };
   if (!data)
@@ -253,11 +263,12 @@ export function Management({ access = false }: { access?: boolean }) {
                 Connect screens
               </h3>
               <Button
+                disabled={changingSeats}
                 onClick={() =>
-                  Promise.all(
-                    ["customer", "bankA", "cfis"]
-                      .filter((r) => !data.seats.some((x) => x.role === r))
-                      .map((r) => seat(r)),
+                  updateSeats(
+                    ["customer", "bankA", "cfis"].filter(
+                      (r) => !data.seats.some((x) => x.role === r),
+                    ),
                   )
                 }
               >
@@ -316,7 +327,8 @@ export function Management({ access = false }: { access?: boolean }) {
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => seat(r, true)}
+                          disabled={changingSeats}
+                          onClick={() => updateSeats([r], true)}
                         >
                           Revoke
                         </Button>
@@ -325,7 +337,8 @@ export function Management({ access = false }: { access?: boolean }) {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => seat(r)}
+                        disabled={changingSeats}
+                        onClick={() => updateSeats([r])}
                       >
                         <KeyRound />
                         Create link

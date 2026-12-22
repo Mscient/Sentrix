@@ -110,9 +110,11 @@ with sync_playwright() as p:
   check(h)
   link(h,'Set up screens')
   expect(h,'Create missing links')
-  for el in h.get_by_role('button',name='Revoke').all()[::-1]:
-   el.click()
-   h.wait_for_timeout(270)
+  revokes=h.get_by_role('button',name='Revoke',exact=True)
+  for _ in range(revokes.count()):
+   old=revokes.first.element_handle()
+   old.click()
+   old.wait_for_element_state('hidden')
   btn(h,'Create missing links')
   h.get_by_role('link',name='Open screen').nth(2).wait_for()
   for url in h.get_by_role('link',name='Open screen').evaluate_all('els=>els.map(el=>el.href)'):
