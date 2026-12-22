@@ -1,0 +1,100 @@
+generator client {
+ provider = "prisma-client-js"
+ engineType = "client"
+}
+
+datasource db {
+ provider = "postgresql"
+ url = env("DATABASE_URL")
+ schemas = ["sx_control", "sx_bank_a", "sx_bank_b", "sx_bank_c", "sx_cfis"]
+}
+
+model Room {
+ id Int @id
+ version Int
+ run Int
+ active String
+ previous String
+ state Json
+ @@schema("sx_control")
+}
+
+model Session {
+ id String @id
+ role String
+ expires DateTime
+ claimed Boolean
+ @@schema("sx_control")
+}
+
+model Release {
+ name String @id
+ fit Json
+ score Float
+ created DateTime @default(now())
+ @@schema("sx_control")
+}
+
+model Audit {
+ id Int @id @default(autoincrement())
+ actor String
+ role String
+ verb String
+ run Int
+ at DateTime @default(now())
+ @@schema("sx_control")
+}
+
+model Transfer {
+ run Int
+ ref String
+ sender String
+ recipient String
+ paise Int
+ status String
+ @@id([run,ref])
+ @@schema("sx_control")
+}
+
+model Balance {
+ run Int
+ token String
+ paise Int
+ @@id([run,token])
+ @@schema("sx_control")
+}
+
+model Outbox {
+ id Int @id @default(autoincrement())
+ kind String
+ run Int
+ status String
+ message String
+ created DateTime @default(now())
+ @@schema("sx_control")
+}
+
+model BankA {
+ run Int @id
+ data Json
+ @@schema("sx_bank_a")
+}
+
+model BankB {
+ run Int @id
+ data Json
+ @@schema("sx_bank_b")
+}
+
+model BankC {
+ run Int @id
+ data Json
+ @@schema("sx_bank_c")
+}
+
+model Network {
+ run Int @id
+ data Json
+ @@schema("sx_cfis")
+}
+

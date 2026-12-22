@@ -1,97 +1,97 @@
 # Sentrix · UPI Guard
 
-Run a synthetic payment through three banks, a customer UPI screen and a Central Fraud Intelligence Service (CFIS). Each bank trains a payment fraud model **T** and a mule-account model **M**. CFIS detects relationships across posted transfers. The payer bank makes the decision.
+A synthetic three-bank fraud investigation lab. The Express application owns payments, authentication, case review, CFIS evidence, the decision policy and model releases. The private Python service supplies trained risk scores and explanations. React serves the presenter, customer, bank and CFIS screens.
 
-This is a self-hosted simulator for Design A, revision 2. Use fictional data only. There is no connection to UPI, NPCI, a bank core or a live identity provider. Never enter account details, PINs or OTPs.
+## Run on your computer
 
-## Start the full application
-
-Install Python 3 and start Docker Desktop with Linux containers, or use Docker Engine with Compose v2. The app container uses Python 3.12. From the extracted project directory, run
+Install Node.js 24 and start Docker Desktop with Linux containers, or use Docker Engine with Compose v2. Extract the project, open a terminal in the folder containing `start.mjs` and run
 
 ```sh
-python start.py
+node start.mjs
 ```
 
-On Windows you can also run `py start.py`. On Linux or macOS use `python3 start.py` if needed.
+1. The launcher creates `.env.sentrix` locally. Docker builds the app, starts PostgreSQL and Redis, then trains the first model bundles. The first launch needs internet access for packages and container images. Wait for the ready message.
+2. Open [Sentrix on this computer](http://127.0.0.1:8000). In the generated `.env.sentrix` file, copy the value after `PRESENTER_KEY=` into the sign-in form. Keep the entire file private.
+3. Choose **Set up screens → Create missing links**. Open each link in its own tab. The links give separate views for User UPI, Bank A and CFIS. Create Bank B or C invitations when needed. Unused links expire after ten minutes. Claimed sessions last up to two hours. The presenter session lasts 24 hours.
+4. Run `node start.mjs --stop` to stop the application. The same startup command restarts it. PostgreSQL, Redis and the model directory have separate persistent volumes. Keep the volumes and their original credentials together.
 
-1. The launcher creates a private `.env.sentrix` file, starts PostgreSQL 16 and builds the FastAPI service. The first launch downloads dependencies, generates the data, trains two model bundles and evaluates both. Wait for the ready message.
-2. Open [127.0.0.1:8000](http://127.0.0.1:8000). In `.env.sentrix` copy only the value after `SENTRIX_PRESENTER_KEY=` into the sign-in form. Keep this file private and retain it with the installation.
-3. Use **Set up screens → Create three links** to open customer, bank and CFIS views. Localhost links work on this computer. Use separate browser profiles to demonstrate independent sessions. Never give participants the presenter key.
-4. Run `python start.py` again to restart. Named volumes retain the database and trained models. **Reset payment** starts a new run while keeping prior evidence and training data.
+This edition uses a new Compose project called `sentrix-planned`. It does not migrate data from earlier installations. Stop any other application on port 8000 first. The default port is accessible only on the same computer. The invitation links will work in separate tabs or browser profiles on that computer.
 
 ```sh
-# Check status and training progress
 docker compose --env-file .env.sentrix ps
-docker compose --env-file .env.sentrix logs -f app
-
-# Stop and retain data
-docker compose --env-file .env.sentrix down
+docker compose --env-file .env.sentrix logs -f app ml
 ```
-
-Use one installation per demo. The default port is bound to loopback. An invitation expires after 10 minutes and binds to its first browser session for up to two hours. The presenter session lasts 24 hours. Revoke individual screens from **Set up screens**. The database persists across sign-outs.
 
 ## Demonstrate the system
 
-1. **Live simulation** — choose **On-time warning** and **Replay hidden fraud**. Seven payers fund X and Z. Both forward most receipts to Y. Open CFIS and inspect the posted transfers behind G-42.
-2. **User UPI** — choose **Pay ₹5,000** and **Receive a refund**. On the default trained bundle, the graph match triggers a purpose check. The answer conflicts with the outgoing debit. Confirm the stop, ₹0 debit, ₹0 credit and nine existing graph edges. Use **Export trace** to save the decision.
-3. **Bank dashboard** — inspect T, M and the Tree SHAP contributions. Open **Case queue** to review the attempted scam. A report alone cannot label a mule account. Use **Delayed warning** to inspect Bank B's separate account evidence and the proposed onward payment.
-4. **Change inputs** — vary the amount, device, location, pending attempts or V0–V3 policy. Choose **Prepare payment** and pay again. Try a known merchant or run with CFIS off. **Explore payments** scores held-out requests for the selected bank, 20 at a time.
-5. **Scorecard** — compare detection, false alerts and review capacity on the frozen test sets. **Model releases** lets the presenter train a candidate after a resolved review, switch eligible bundles with a recorded reason and roll back. A switch affects the next run. The scorecard stays tied to the original benchmark.
+1. **Busy canteen** — pay a familiar supplier. Inspect the regular merchant profile in Bank B.
+2. **On-time warning** — choose **Replay history**. Watch X and Z forward funds from seven payers to Y. Inspect the nine posted transfers in the CFIS dashboard. The clock pauses for the customer.
+3. **User UPI** — select **Pay ₹5,000 → Receive a refund**. The local payment score starts Low on the initial v2 release. The graph match raises it to Medium. The refund answer contradicts the outgoing direction and stops the debit. Check the bank’s two decision revisions and the unchanged CFIS graph.
+4. **Bank dashboard** — open the payment review and confirm a simulated scam. Enter fictional evidence. The reviewed indicator is available for 60 seconds. Select **Test reviewed payee** on the presenter screen and pay again to test the registry separately from the graph.
+5. **Delayed warning** — pay again. The initial payment posts before the signal arrives. At 10:01:00 the indicator has expired. Inspect Bank B’s local account concern and separate verification decision on the proposed ₹4,900 onward debit. A payment label and a mule-account label are separate findings.
+6. **CFIS off** — repeat using local checks. Use **Inputs** to change amount, device, location, pending attempts and V0–V3 policy. Use **Export trace** to preserve the synthetic record.
+7. **Model releases** — close an eligible review, train a candidate and inspect sample counts and mean validation average precision. A candidate must pass the validation gate. Switching a release requires a reason. Start a new run to use it. Rollback switches the following run back to the previous release.
+8. **Scale Lab** — play or inspect 16,667 held-out requests scored by the model pinned to the run. The slider controls playback speed. The lab compares pre-response actions using matched histories. No intent response is inferred and no money is posted. **Scorecard** reports the frozen v1 and v2 evaluation including simulated responses and lower prevalence.
 
-## Implementation
+## Architecture and source
 
-| Module | Responsibility |
-| --- | --- |
-| [data.py](sentrix/data.py) | Generates 90 days, 5,000 accounts and 100,000 attempts per seed. Simulates delayed labels, merchant activity, scams, takeover bursts and forwarding. |
-| [learning.py](sentrix/learning.py) | Fits independent XGBoost classifiers for T and M at each bank. Adds an Isolation Forest anomaly feature, a logistic baseline, probability calibration and Tree SHAP explanations. |
-| [risk.py](sentrix/risk.py) | Builds rolling local features. Detects two collectors at different banks forwarding over 90% of recent receipts from at least three distinct payers each to the same new destination. Checks scope, expiry and version. |
-| [runtime.py](sentrix/runtime.py) | Applies V0 local checks, V1 reviewed indicators, V2 provisional graph matches and V3 purpose checks. Only a Medium V3 decision triggers a prompt. A High decision stops immediately. |
-| [storage.py](sentrix/storage.py) | Stores balances in paise, applies idempotent postings and maintains participant ledgers, the event outbox and decision revisions. |
-| [api.py](sentrix/api.py) and [views.py](sentrix/views.py) | Enforce session, role and revision checks. Project the assigned view for each browser. |
-| [worker.py](sentrix/worker.py) | Delivers posted events, trains on resolved review snapshots and tracks releases. A changed label during training invalidates that candidate. |
+| Layer | Implementation | Responsibility |
+| --- | --- | --- |
+| Application | Node.js, Express.js and TypeScript | [REST routes](api/index.ts), [policy and feature extraction](api/risk.ts), [payment and review workflow](api/workspace.ts) |
+| Authentication and validation | JWT, Zod and Express rate limiting | Signed expiring sessions, server-side revocation, one-use invitations and validated action payloads |
+| Persistence | Prisma ORM, PostgreSQL 16 | [Schema](prisma/schema.prisma), [bootstrap roles](prisma/init.sql), [transactions](api/db.ts), balances in paise, bank and CFIS snapshots |
+| Events | BullMQ, Redis and Socket.IO | [Durable outbox and training worker](api/jobs.ts), scoped REST refreshes after socket notifications |
+| Training and inference | Axios to a private FastAPI service | [Numeric scoring, training and batch inference](ml/service.py), [model pipeline](ml/learning.py) and [seeded generator](ml/data.py) |
+| Logs | Pino | Structured HTTP and worker events. A separate database audit log captures sign-ins, reviews and model changes |
+| Web | React, TypeScript, Vite, Tailwind CSS, local shadcn/ui components and Radix primitives | [Application shell](web/main.tsx), [payment and investigation](web/screens.tsx), [UI components](web/components/ui/index.tsx) |
+| Browser data | React Router, TanStack Query, Axios and Socket.IO Client | Navigation, role-projected state, mutations and live cache invalidation |
+| Analytics | Recharts and Cytoscape.js | [Benchmark charts](web/analysis.tsx), [interactive transfer graph](web/network.tsx) and [Scale Lab](web/scale.tsx) |
 
-Scores from 0 to 100 are policy indices. A score of 75 does not mean 75% fraud probability. The displayed feature contributions explain the raw model margin. The bank applies the shared evidence and purpose answer separately.
+Express serves the production SPA. A browser sends its JWT to Express, which checks the corresponding session and role in PostgreSQL. The socket sends refresh notifications. Express supplies only the allowed state when that browser refetches. Bank data, account labels and CFIS projections use separate PostgreSQL roles and schemas. One trusted application login can switch between these roles. The presenter can see all demonstration views.
 
-### Reproducible benchmark
+A bank builds numeric features from its own simulated history. Axios sends those feature vectors to FastAPI. Each bank has an XGBoost payment model T and an account model M, an Isolation Forest feature, probability calibration and a logistic regression baseline. Tree SHAP explains the raw margin. The 0–100 indices map calibrated probabilities to policy bands. Express applies the bank decision, records revisions and posts balances and the event in the same database transaction. BullMQ delivers new posted transfers and runs retraining jobs. The preloaded history is inserted synchronously to make the replay reproducible.
 
-Training uses mature labels available by day 40 (v1) or day 50 (v2). Days 51–60 calibrate probabilities. Days 61–75 select operating points, optional payee features and the bundle by mean validation average precision across six models. Days 76–90 are held out. Both versions use the same reference postings for all four policies. In the interactive simulator, only posted transfers enter the graph.
+The Python evaluation code runs the policy on frozen simulated histories. The live policy runs in TypeScript. The integration test compares the batch flag totals to the benchmark. The reference data contains 100,000 attempts across 5,000 accounts over 90 days per seed. v1 and v2 use labels available by days 40 and 50. Days 51–60 calibrate scores, 61–75 select models and thresholds, and 76–90 form the holdout. See [benchmark.json](docs/benchmark.json) for the saved run. First startup creates new trusted local model artifacts. No model binaries, private keys, database contents or dependency directories are distributed.
 
-The [saved benchmark](docs/benchmark.json) selected **v2**. On seed 204 there were 1,013 synthetic fraud attempts among 16,667 test requests.
+## Development
 
-| Policy | Fraud flagged | All alerts | Precision | Recall | Fraud found in 450 review slots |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| V0 · Local | 461 | 904 | 51.00% | 45.51% | 286 |
-| V1 · Reviewed | 490 | 935 | 52.41% | 48.37% | 292 |
-| V2 · Graph | 507 | 952 | 53.26% | 50.05% | 293 |
-| V3 · Intent | 507 | 952 | 53.26% | 50.05% | 346 |
-
-A flag includes verification or a stop. V3 escalates some already flagged payments, changing review priority. It prompted 731 customers, including 403 genuine ones. The budget takes ten requests per bank per day. With lower simulated prevalence (seed 205), V3 precision fell to 19.97% and it flagged 153 of 288 fraud attempts. The generator simulates answers and reviewed indicators. These results measure the simulation only. They cannot establish real fraud reduction, payment throughput or prevented losses.
-
-### Deployment boundaries
-
-One trusted FastAPI process coordinates one shared synthetic workspace and a background worker. A restricted PostgreSQL login switches to separate bank, CFIS and control roles within transactions. This separation still trusts the coordinator and the presenter. Indicator signatures use a simulation marker. Independent bank installations, real participant signing, production authentication, payment network adapters and validation on authorised bank data are outside this demo.
-
-The original hosted JavaScript application and its setup are preserved in [the reference guide](docs/reference-v3.md). `npm run dev` runs that edition. The **Reference replay** and **Scale lab · Rules** views preserve their original illustrative scoring. Use `python start.py` for trained inference. No hosted AI API key is needed.
-
-## Native development and tests
-
-Use Python 3.12 in a virtual environment and PostgreSQL 16 on a fresh, dedicated local cluster. Create the empty `sentrix` database as its administrator. Set `SENTRIX_DB_PASSWORD` to a random URL-safe password before running the bootstrap once. The SQL creates cluster roles and restricts the public schema.
+Run the stack once before using the Vite development server. From the project root, use Node.js 24.
 
 ```sh
-python -m pip install -r requirements.txt
-psql -v ON_ERROR_STOP=1 -d sentrix -f sentrix/init.sql
-export SENTRIX_DATABASE_URL="postgresql://sx_api:${SENTRIX_DB_PASSWORD}@127.0.0.1:5432/sentrix"
-python -m sentrix
-```
-
-Native startup creates `.sentrix/presenter.key` if `SENTRIX_PRESENTER_KEY` is unset. Training runs automatically when artifacts are absent. For an offline training run with no database, use `python -m sentrix.learning` in a separate model directory selected with `SENTRIX_HOME`. Only load trusted, locally generated joblib artifacts. Keep the model volume and database together.
-
-```sh
-# Rule tests plus model checks when trained artifacts are present
-python -m unittest discover -s tests -v
-
-# Original reference simulator tests with Node.js 24
+npm ci --ignore-scripts
+npm run build
 npm test
+npm run dev:web
 ```
 
-For all integration tests, use a separate bootstrapped PostgreSQL test installation and an isolated `SENTRIX_HOME` with trained artifacts. Set `SENTRIX_TEST_DB` to that test login URL, `SENTRIX_TEST_TRAIN=1` for candidate training and `SENTRIX_TEST_UI=1` for Node rendering, then rerun the unittest command. Tests write synthetic runs, reviews, invitations and release records.
+Vite proxies `/api` and `/socket.io` to the Express process at port 8000. The production build includes Prisma client generation and a strict TypeScript check.
+
+### Native services without Docker
+
+Use a fresh dedicated PostgreSQL 16 cluster with an empty `sentrix` database, a local Redis instance and Python 3.12 in a virtual environment. These commands assume a POSIX shell and an administrator connection for the one-time bootstrap. Run `node start.mjs --prepare-only` first. Load only your own locally generated environment file.
+
+```sh
+set -a
+. ./.env.sentrix
+set +a
+export DATABASE_URL="postgresql://sx_api:${SENTRIX_DB_PASSWORD}@127.0.0.1:5432/sentrix"
+psql -v ON_ERROR_STOP=1 -d sentrix -f prisma/init.sql
+python -m pip install -r requirements.txt
+python -m uvicorn ml.service:app --host 127.0.0.1 --port 8010
+```
+
+In a second shell, load the same local environment and export `DATABASE_URL` again. Run `npm ci --ignore-scripts`, `npm run build` and `npm start`. Use `npm run dev:api` for watch mode. Redis defaults to `127.0.0.1:6379`. Optional overrides include `REDIS_HOST`, `REDIS_PORT`, `ML_URL` and `SENTRIX_HOME`. Never point this bootstrap at an existing bank database.
+
+### Integration checks
+
+Use a disposable test installation with its own database, Redis and model directory. The tests modify the shared simulation, replace invitations and write labels. Start the API and ML service first. The integration process needs the same environment variables as the API. On the container deployment, use a separate test installation and run
+
+```sh
+docker compose --env-file .env.sentrix exec -e TEST_TRAIN=1 app npm run test:integration
+```
+
+For a native test installation run `TEST_TRAIN=1 npm run test:integration`. For the optional browser workflow, install Python Playwright and its Chromium browser, set `PRESENTER_KEY` from the test installation and run `python tests/browser.py`. Set `CHROMIUM_BIN` only when using an existing executable.
+
+## Limits
+
+This is a local, single-workspace simulation. It uses fictional accounts, simplified graph thresholds, simulated timing and synthetic outcomes. It has no live UPI connection, production identity federation or bank signing infrastructure. Use fictional evidence only and never enter real credentials, a PIN or an OTP. The benchmark does not measure losses prevented. The scale playback and local model timings do not establish production throughput or an end-to-end latency guarantee.
