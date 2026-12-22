@@ -9,3 +9,5 @@ dist
 **/*.joblib
 **/*.npz
 *.log
+
+published-platform

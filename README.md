@@ -1,8 +1,26 @@
 # Sentrix · UPI Guard
 
+## Run the published UPI Guard platform
+
+The [published platform source](published-platform/) contains the complete version 3 simulation, including its original sign-in page, server-side role checks, room service, migrations, replay engine and lab download. Only the site-specific hosting ID is omitted. The hosted deployment supplies ChatGPT sign-in. Local development uses the platform's simulated identity and a separate local database.
+
+Install Node.js 24 with npm. From the repository root run
+
+```sh
+node original.mjs
+```
+
+The first launch installs the locked dependencies, builds the worker and initializes the local database. Open the loopback URL printed by the terminal, normally [127.0.0.1:5173](http://127.0.0.1:5173). Choose **Open local preview** if prompted. All local sign-in options use test identities. Keep this development server on your computer. Stop it with Ctrl+C. Run the same command to return to the simulation.
+
+Select **Live simulation → Set up screens → Create three links** to open User UPI, Bank A and CFIS in separate tabs. Bank B and Bank C are available in the bank selector and as separate invitations. Try **On-time warning → Replay hidden fraud**, then use the customer tab to choose **Pay ₹5,000 → Receive a refund**. Follow the [two-minute walkthrough](published-platform/README.md) for the case queue, referrals, payment replay, scorecard and scale lab.
+
+This version uses scripted scores, just like the published simulation. For real model training and inference, launch the Sentrix application below. The two applications have separate sessions, access controls and databases.
+
+## Run Sentrix with trained scoring
+
 A synthetic three-bank fraud investigation lab. The Express application owns payments, authentication, case review, CFIS evidence, the decision policy and model releases. The private Python service supplies trained risk scores and explanations. All participants use the original UPI Guard dashboards. The presenter can switch the whole session between the reference replay and trained scoring.
 
-## Run on your computer
+### Start the Docker services
 
 Install Node.js 24 and start Docker Desktop with Linux containers, or use Docker Engine with Compose v2. Extract the project, open a terminal in the folder containing `start.mjs` and run
 
