@@ -38,7 +38,7 @@ function tell(msg,actionable=false){
 }
 function render(){
  map?.destroy();map=null;prior='';lastMetric=-1;lastJob='';hovered=false
- document.title=pages[state.page][0]+' · UPI Guard Lab'
+ document.title=pages[state.page][0]+' · Sentrix Lab'
  get('app').innerHTML=header(state)+(state.page==='network'?network(state):state.page==='transactions'?feed(state):compare())+'</div></main>'
  if(state.page==='network'){
   map=new SwitchMap(state.run)
@@ -191,7 +191,7 @@ function saveFile(kind){
  const data=kind==='csv'?['id,time_ist,from,to,amount_inr,score,initial_band,guard_band,guard_decision,local_decision,simulated_fraud,reason',...r.rows().map(e=>[id(e),time(e.time),r.account(e.from),r.account(e.to),e.amount,e.guard.score,e.guard.initial,e.guard.band,e.guard.status,e.local.status,e.fraud,JSON.stringify(e.guard.reason)].join(','))].join('\r\n'):
  JSON.stringify({synthetic:true,measurement:'In-browser batches, simulated payments only',config:{seed:r.seed,banks:r.count,accounts:r.accounts,speed:r.speed,rate:r.rate,fraudPercent:r.fraud,online:r.online},activeMs:r.active,simulatedMs:r.time,throughput:r.playing?r.throughput:0,batchP99Ms:r.p99,backlog:Math.floor(r.carry),local:r.local.stats,guard:r.guard.stats,banks:r.guard.banks,signals:r.guard.evidence,scenarios:r.scenes},null,2)
  const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:kind==='csv'?'text/csv':'application/json'}))
- a.href=u;a.download='UPI-Guard-'+r.sequence+'.'+kind;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)
+ a.href=u;a.download='Sentrix-'+r.sequence+'.'+kind;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)
 }
 function toggle(){
  const r=state.run;r.playing=!r.playing;previous=performance.now()

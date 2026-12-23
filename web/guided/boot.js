@@ -119,7 +119,7 @@ function render(){
  const allowed=host?Object.keys(nav).filter(k=>k!=='network'):[defaults(role),'guide',...(bank?['queue','trail']:[])]
  active=allowed.includes(path())?path():defaults(role)
  if(active!==path())history.replaceState(null,'','#'+active)
- document.title=nav[active][0]+' · UPI Guard'
+ document.title=nav[active][0]+' · Sentrix'
  const group=(label,items)=>`<div class="nav-group"><div class="eyebrow">${label}</div>${items.map(k=>`<a href="#${k}" data-link="${k}" aria-label="${nav[k][0]}" ${k===active?'aria-current="page"':''}>${icon(nav[k][1],18)}<span>${nav[k][0]}</span></a>`).join('')}</div>`
  const links=host?group('Workspace',['present','upi','bank','cfis'])+group('Investigation',['queue','trail','account'])+group('Evaluation',['replay','network','scorecard','models']):group('Your screen',bank?['bank','queue','trail']:[active==='guide'?defaults(role):active])
  const profile=host?'Presenter':roles[role]
@@ -127,7 +127,7 @@ function render(){
  const menu=`<aside class="sidebar"><a class="brand" href="#${defaults(role)}">${brand}</a>
  <button class="workspace-btn" data-act="profile" aria-label="Session details">${tile('LockKeyhole')}<span>${profile}<small>${host?'Private session':'Assigned access'}</small></span>${icon('ChevronDown',16)}</button>
  <nav>${links}</nav><div class="nav-bottom"><a href="#guide" ${active==='guide'?'aria-current="page"':''} aria-label="Controls and access">${icon('BookOpen')}<span>Controls & access</span></a></div></aside>`
- const header=`<header class="topbar"><div class="row">${ib('Toggle menu','menu','PanelLeft')}<span class="divider"></span><strong>UPI Guard</strong><span class="breadcrumb">${icon('ChevronRight',15)} ${nav[active][0]}</span></div>
+ const header=`<header class="topbar"><div class="row">${ib('Toggle menu','menu','PanelLeft')}<span class="divider"></span><strong>Sentrix</strong><span class="breadcrumb">${icon('ChevronRight',15)} ${nav[active][0]}</span></div>
  <div class="row">${badge(state.trained?'Trained scores':'Simulation','green')}${host?ib('Manage screens','pair','Monitor'):''}<button class="profile" data-act="profile" aria-label="Session details and sign out"><span class="avatar">${icon('UserRound',18)}</span><b>${esc(profile)}</b>${icon('ChevronDown',15)}</button></div></header>`
  document.body.classList.toggle('nav-open',!!s.mobile)
  const last=document.activeElement,focus=last?.dataset?.input==='search',pos=focus?last.selectionStart:0
@@ -316,7 +316,7 @@ async function dispatch(input,e){
   const trace={synthetic:true,...(state.trained?{modelRun:state.trained}:{}),revision:state.version,run:number,scenario:kind,ref,comparison,logs,decision:banks[owner].decision,onward:banks.B.onward,cfis}
   const link=document.createElement('a')
   link.href=URL.createObjectURL(new Blob([JSON.stringify(trace,null,2)],{type:'application/json'}))
-  link.download='UPI-Guard-'+ref+'-run-'+number+'.json'
+  link.download='Sentrix-'+ref+'-run-'+number+'.json'
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
   return
  }

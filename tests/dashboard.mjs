@@ -10,6 +10,9 @@ import * as investigate from "../web/guided/first/investigate.js";
 import * as analysis from "../web/guided/first/analysis.js";
 import * as replay from "../web/guided/first/replay.js";
 import * as lab from "../web/guided/views.js";
+assert.match(panels.login(), /Sign in to Sentrix/);
+assert.match(panels.login(), /Beyond Detection\. Into Prevention\./);
+assert.match(panels.brand, />Sentrix</);
 const views = { ...panels, ...investigate, ...analysis, ...replay, ...lab };
 const results = new Map();
 let count = 0;
@@ -17,7 +20,8 @@ function test(key, ...args) {
   if (!results.has(key)) results.set(key, createHash("sha256"));
   results
     .get(key)
-    .update(views[key](...args))
+    // Preserve the version 3 dashboard comparison, allowing the new brand text.
+    .update(views[key](...args).replaceAll("Sentrix", "UPI Guard"))
     .update("\0");
   count++;
 }

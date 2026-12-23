@@ -5,7 +5,7 @@ export const roles={host:'Presenter',bankA:'Bank A',bankB:'Bank B',bankC:'Bank C
 export const money=v=>'₹'+v.toLocaleString('en-IN')
 export const clock=t=>new Date(36000000+t).toISOString().slice(11,19)
 export const stamp=t=>new Date(t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour12:false})
-export const brand='<img src="/assets/guard.svg" width="34" height="34" alt=""><span>UPI Guard</span>'
+export const brand='<img src="/assets/guard.svg" width="34" height="34" alt=""><span>Sentrix</span>'
 const panel=(ic,name,body,extra='',col='green')=>`<section class="panel">${cardHead(ic,name,extra,col)}<div class="pad">${body}</div></section>`
 const expand=key=>ib('Open '+({bank:'bank dashboard',upi:'User UPI',cfis:'CFIS dashboard'})[key],'go:'+key,'Maximize')
 export const metrics=rows=>'<div class="summary-bar">'+rows.map(([label,value,caption])=>`<div><small>${label}</small><b>${value}</b><p>${caption}</p></div>`).join('')+'</div>'
@@ -31,7 +31,8 @@ export function login(message='',enterKey=!!message){
  const art=Array.from({length:7},(_,i)=>({from:'P'+(i+1),to:i<4?'X':'Z'})).concat([{from:'X',to:'Y',amount:19600},{from:'Z',to:'Y',amount:11400}])
  return `<div class="access"><div class="access-in"><div class="brand">${brand}</div>
  <div class="access-body"><span class="eyebrow">${icon('LockKeyhole',15)} Simulation workspace</span>
- <h1>Sign in to UPI Guard</h1>
+ <h1>Sign in to Sentrix</h1>
+ <p class="brand-tagline">Beyond Detection. Into Prevention.</p>
  <p>Follow a UPI payment from the customer’s phone to a bank decision and the shared fraud network.</p>
  <div class="choices-in">${[['Smartphone','User UPI','Send a payment or report a scam.'],['Landmark','Bank dashboard','Trace a decision and review a case.'],['Waypoints','CFIS dashboard','Investigate links across banks.']].map(([i,h,t])=>`<div class="row">${tile(i)}<div><b>${h}</b><p>${t}</p></div></div>`).join('')}</div>
  ${enterKey?`<form id="signin-form">
@@ -39,7 +40,7 @@ export function login(message='',enterKey=!!message){
  <button class="btn primary wide" type="submit">Open workspace ${icon('ArrowRight')}</button>
  <div id="login-error" role="alert">${esc(message)}</div></form>`:`<button class="btn primary wide" data-act="signin">Continue with presenter key ${icon("ArrowRight")}</button>`}
  <p class="trust">${icon('ShieldCheck',16)} Synthetic payments only. No bank login or UPI PIN.</p></div>
- <small>UPI Guard &nbsp; / &nbsp; Design A &nbsp; · &nbsp; Revision 2</small></div>
+ <small>Sentrix &nbsp; / &nbsp; Design A &nbsp; · &nbsp; Revision 2</small></div>
  <div class="access-art"><div><div class="pair"><span class="eyebrow">Cross-bank activity</span><span class="dotlabel">Illustration</span></div>
  ${graph(art)}<h2>Seven payers. Two paths.<br>One destination.</h2><p>What looks ordinary to one bank can reveal a pattern when you follow the transfers across all three.</p></div></div></div>`
 }
@@ -88,7 +89,7 @@ export function present(v,playing){
  <section class="panel unified"><div class="pair"><div class="row">${tile('Landmark','blue')}<h2>Bank ${k.owner}</h2></div>${expand('bank')}</div><div class="row x-label"><span class="eyebrow">Transaction X-Ray</span>${d.status||d.first?badge(d.final||d.first||d.status):''}</div>${xray(d)}
  ${bank.queue[0]?.live?btn('Open case '+bank.queue[0].id,'open:'+bank.queue[0].id,'Inbox','wide'):note('Private profile and scores stay at the bank.','neutral','LockKeyhole')}</section>
  ${netCard(n,true)}</div>
- ${l?metrics([['Local only',l.local,'V0 baseline'],['UPI Guard',l.guard,k.kind==='offline'?'CFIS off':'Replay policy'],['Payer debit',money(l.debit),'Bank '+k.owner],['Payee credit',money(l.credit),c.merchant?'Bank C':'Bank B']]):''}
+ ${l?metrics([['Local only',l.local,'V0 baseline'],['Sentrix',l.guard,k.kind==='offline'?'CFIS off':'Replay policy'],['Payer debit',money(l.debit),'Bank '+k.owner],['Payee credit',money(l.credit),c.merchant?'Bank C':'Bank B']]):''}
  ${b.B.onward?`<div class="pair late-call">${note(d.lateReview?'The late warning opens a review. The original transfer remains posted.':d.trained?'Bank B checks the onward request using its own evidence.':'G-42 was withdrawn. Bank B still checks the next debit using its own evidence.','amber')+btn('Inspect Bank B','bankB','ArrowRight')}</div>`:''}
  <div class="section-label"><h2>Event timeline</h2><small>Run ${k.number} · Simulated time in IST</small></div>
  <section class="panel">${simpleTable(['Time','Stage','Event'],k.logs.map(e=>[mono(clock(e.t)),badge(e.phase,'neutral',false),esc(e.description)]))}</section>`

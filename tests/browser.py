@@ -229,7 +229,7 @@ with sync_playwright() as p:
    check(h)
   btn(h,'Session details and sign out')
   link(h,'Sign out')
-  expect(h,'Sign in to UPI Guard')
+  expect(h,'Sign in to Sentrix')
   print('PASS trained model controls, same-shell deep links and sign-out',flush=True)
   assert not errors,errors
  except Exception:

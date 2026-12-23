@@ -31,7 +31,7 @@ function App() {
     const node = document.getElementById("app")!;
     if (initialBank) node.dataset.initialBank = initialBank;
     void import("./guided/boot.js").catch(() => {
-      node.textContent = "Unable to load UPI Guard. Refresh this tab to retry.";
+      node.textContent = "Unable to load Sentrix. Refresh this tab to retry.";
     });
   }, []);
   return (

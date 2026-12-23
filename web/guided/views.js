@@ -5,7 +5,7 @@ export const pages={network:['Live network','Network'],transactions:['Transactio
 export function header(s){
  const r=s.run
  return `<header><div class="wrap header">
- <a href="#network" class="brand"><img width="34" height="34" src="./assets/guard.svg" alt="">UPI Guard<span>Simulation Lab</span></a>
+ <a href="#network" class="brand"><img width="34" height="34" src="./assets/guard.svg" alt="">Sentrix<span>Simulation Lab</span></a>
  <nav>${Object.entries(pages).map(([key,[name,ic]])=>`<a href="#${key}" ${s.page===key?'aria-current="page"':''}>${icon(ic,17)}${name}</a>`).join('')}<a class="judge" href="#present">${icon('MonitorPlay',17)}Workspace</a></nav>
  <div class="tools"><span class="synthetic">${icon('Database',15)}Synthetic data</span>${ib('How the lab works','help','CircleHelp','quiet')}${btn('Export','export','Download','outline export')}</div>
  </div></header>
@@ -72,9 +72,9 @@ export function transaction(e,r){
  <span class="result">${badge(d.status)}</span>${icon('ChevronRight',16)}</button>`
 }
 export function compare(){
- return `<div class="context">${icon('GitCompareArrows',21)}<div><b>Same requests, independent ledgers</b><p>Both paths see the same synthetic inputs. Only the UPI Guard path can use shared evidence and a payment-purpose check.</p></div></div>
+ return `<div class="context">${icon('GitCompareArrows',21)}<div><b>Same requests, independent ledgers</b><p>Both paths see the same synthetic inputs. Only the Sentrix path can use shared evidence and a payment-purpose check.</p></div></div>
  <div class="dual">${['local','guard'].map((key,i)=>`<section class="panel comparison ${key}">
- <div class="card-title"><h2>${icon(i?'ShieldCheck':'Landmark',21)}${i?'UPI Guard':'Local checks only'}</h2></div>
+ <div class="card-title"><h2>${icon(i?'ShieldCheck':'Landmark',21)}${i?'Sentrix':'Local checks only'}</h2></div>
  <div id="compare-${key}" class="compare-body"></div></section>`).join('')}</div>
  <div class="panel compare-notes" id="interpret"></div><div class="panel health" id="health"></div><div id="incident"></div>`
 }
@@ -85,7 +85,7 @@ export function updateCompare(r){
   ${kv([['Payment attempts',num(g.total)],['Posted',num(g.posted)],['Awaiting verification',num(g.verify)],['Stopped',num(g.stopped)],['Insufficient balance',num(g.declined)],['Fraud attempts posted',num(g.missed)+' / '+num(g.fraud)],['Genuine payments flagged',pct(g.falseFlags,g.legit)],['Purpose checks',num(g.prompts)],['Shared evidence matches',num(g.matched)]])}`
  }
  const d=r.local.stats.loss-r.guard.stats.loss
- get('interpret').innerHTML=`<h2>${money(Math.abs(d))} ${d===0?'difference in':d>0?'less':'more'} posted fraud value with UPI Guard</h2><p>Fraud labels are used only for this evaluation. Payments awaiting verification remain unposted. Differences apply only to this simulation.</p>`
+ get('interpret').innerHTML=`<h2>${money(Math.abs(d))} ${d===0?'difference in':d>0?'less':'more'} posted fraud value with Sentrix</h2><p>Fraud labels are used only for this evaluation. Payments awaiting verification remain unposted. Differences apply only to this simulation.</p>`
  get('health').innerHTML=`<h2>${icon('Activity')}Browser performance</h2><div class="health-cells">${[['Target rate',num(r.target)+' tx/s'],['Measured rate',num(r.playing?r.throughput:0)+' tx/s'],['Batch p99',r.p99.toFixed(2)+' ms'],['Backlog',num(Math.floor(r.carry))]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div><p>Last ${r.batchTimes.length} processing batches, including both rule sets. Timing excludes rendering and network I/O. Browser results depend on the device and exclude real bank infrastructure.</p>`
 }
 export function incidentHTML(r){
@@ -117,7 +117,7 @@ export function txInfo(r,e){
  <hr><h3>Bank decision</h3><div class="bands">${[...new Set([d.initial,d.beforeReply,d.band])].map(x=>badge(x)).join(icon('ArrowRight',16))}</div>
  ${kv([...d.reasons.map(([a,b])=>[a,'+'+b]),['Local payment score',d.score+' / 100'],['Sender account score',d.m+' / 100'],['Shared evidence',signals],['Customer response',d.reply||'Not asked']])}
  ${d.created?evidence(r,d.created):d.match?`<div class="evidence"><b>${d.match.key} · Provisional</b><p>${d.match.reason}</p><small>Target ${r.account(d.match.target)} · Expires ${time(d.match.expires)}</small></div>`:''}
- <hr><h3>Outcome comparison</h3>${kv([['Local checks only',badge(e.local.status)],['UPI Guard',badge(d.status)],['Transfer posted',d.status==='Posted'?'Yes':'No'],['Simulated label',e.fraud?'Fraud attempt':'Genuine payment']])}
+ <hr><h3>Outcome comparison</h3>${kv([['Local checks only',badge(e.local.status)],['Sentrix',badge(d.status)],['Transfer posted',d.status==='Posted'?'Yes':'No'],['Simulated label',e.fraud?'Fraud attempt':'Genuine payment']])}
  <p>The label is available to the evaluator only. Risk indices are illustrative rule scores.</p>`
 }
 export function evidence(r,link){
