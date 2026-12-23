@@ -1,4 +1,6 @@
 """Private ML service. Express supplies bank-local point-in-time features."""
+import hmac
+import io
 import json
 import os
 import secrets
@@ -16,6 +18,33 @@ Bank = Literal["A", "B", "C"]
 secret = os.environ["ML_KEY"]
 if len(secret) < 32:
     raise RuntimeError("Set a private ML_KEY of at least 32 characters")
+
+# The image contains immutable v1/v2. A new container must also be able to
+# load the release chosen in Postgres after a previous instance shuts down.
+artifacts = None
+if os.environ.get("SENTRIX_HOSTED") == "1" or os.environ.get("REDIS_URL"):
+    from redis import Redis
+
+    artifacts = Redis.from_url(os.environ["REDIS_URL"], socket_connect_timeout=5, socket_timeout=8)
+
+
+def artifact_key(name):
+    return f"sentrix:models:{name}"
+
+
+def signature(name, payload):
+    return hmac.digest(secret.encode(), artifact_key(name).encode() + b"\0" + payload, "sha256")
+
+
+def save_candidate(name, fitted):
+    if artifacts is None:
+        save(fitted, HOME / (name + ".joblib"))
+    else:
+        buf = io.BytesIO()
+        joblib.dump(fitted, buf, compress=3)
+        payload = buf.getvalue()
+        artifacts.set(artifact_key(name), signature(name, payload) + payload)
+    load.cache_clear()
 
 
 def auth(x_ml_key: str = Header(default="")):
@@ -39,6 +68,15 @@ app = FastAPI(lifespan=ready, dependencies=[Depends(auth)], docs_url=None, redoc
 
 @lru_cache(maxsize=6)
 def load(name):
+    if artifacts is not None and name.startswith("candidate-"):
+        blob = artifacts.get(artifact_key(name))
+        if blob is None:
+            raise HTTPException(404, "Unknown release")
+        # Only deserialize a model signed for this release by our trainer.
+        tag, payload = blob[:32], blob[32:]
+        if not secrets.compare_digest(tag, signature(name, payload)):
+            raise HTTPException(503, "Model verification failed")
+        return joblib.load(io.BytesIO(payload))
     path = HOME / (name + ".joblib")
     if not path.is_file():
         raise HTTPException(404, "Unknown release")
@@ -107,8 +145,7 @@ def fit(query: Training):
     with threadpool_limits(limits=2):
         fitted, fit_stats = train_version(data, 50, gen["seed"], groups)
     name = f"candidate-{query.id}"
-    save(fitted, HOME / (name + ".joblib"))
-    load.cache_clear()
+    save_candidate(name, fitted)
     return dict(name=name, fit=fit_stats)
 
 @app.post("/batch")

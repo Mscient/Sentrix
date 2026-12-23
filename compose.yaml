@@ -33,7 +33,7 @@ services:
       retries: 30
   ml:
     build:
-      context: .
+      context: ./ml
       target: ml
     environment:
       ML_KEY: ${ML_KEY:?Run node start.mjs}

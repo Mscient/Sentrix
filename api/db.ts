@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { z } from "zod";
+import { runtimeConfig } from "./config";
 import pino from "pino";
 import axios from "axios";
 import {
@@ -16,19 +16,7 @@ import {
   type Edge,
   type Release,
 } from "../shared/domain";
-export const env = z
-  .object({
-    DATABASE_URL: z.string().startsWith("postgresql://"),
-    JWT_SECRET: z.string().min(32),
-    PRESENTER_KEY: z.string().min(24),
-    ML_KEY: z.string().min(32),
-    ML_URL: z.string().url().default("http://127.0.0.1:8010"),
-    REDIS_HOST: z.string().default("127.0.0.1"),
-    REDIS_PORT: z.coerce.number().default(6379),
-    PORT: z.coerce.number().default(8000),
-    BIND: z.string().default("127.0.0.1"),
-  })
-  .parse(process.env);
+export const env = runtimeConfig(process.env);
 export const logger = pino({
   name: "sentrix",
   redact: ["password", "token", "req.headers.authorization"],
@@ -37,9 +25,10 @@ export const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
 });
 export const ml = axios.create({
-  baseURL: env.ML_URL,
+  baseURL: env.mlBase,
   headers: { "X-ML-Key": env.ML_KEY },
-  timeout: 8000,
+  timeout: env.hosted ? 20000 : 8000,
+  maxRedirects: 0,
   proxy: false,
 });
 export let report: Report;
@@ -213,7 +202,7 @@ export function metadata(name: string, fit: Fit): Release {
   };
 }
 export async function setup() {
-  report = (await ml.get<Report>("/benchmark")).data;
+  report = (await ml.get<Report>("benchmark")).data;
   await transaction(async (tx) => {
     for (const [name, fit] of Object.entries(report.models)) {
       const release = metadata(name, fit);

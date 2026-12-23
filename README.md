@@ -2,6 +2,8 @@
 
 One login opens the original UPI Guard workspace with live bank scoring, User UPI, Bank A/B/C, CFIS, investigations and the simulation lab. New rooms start with **Trained scores**. Each bank has a local payment model (T) and account model (M). All payments are synthetic.
 
+For Vercel, follow the [multi-service deployment guide](docs/vercel.md) for the import fields, database setup, environment variables and checks.
+
 ## Start Sentrix
 
 Install Node.js 24 and start Docker Desktop with Linux containers, or use Docker Engine with Compose v2. Extract the project, open a terminal in the folder containing `start.mjs` and run
@@ -114,4 +116,4 @@ For a native test installation run `TEST_TRAIN=1 npm run test:integration`. For 
 
 ## Limits
 
-This is a local, single-workspace simulation. It uses fictional accounts, simplified graph thresholds, simulated timing and synthetic outcomes. It has no live UPI connection, production identity federation or bank signing infrastructure. Use fictional evidence only and never enter real credentials, a PIN or an OTP. The benchmark does not measure losses prevented. The scale playback and local model timings do not establish production throughput or an end-to-end latency guarantee.
+This is a single-workspace simulation. It uses fictional accounts, simplified graph thresholds, simulated timing and synthetic outcomes. It has no live UPI connection, production identity federation or bank signing infrastructure. Use fictional evidence only and never enter real credentials, a PIN or an OTP. The benchmark does not measure losses prevented. The scale playback and local model timings do not establish production throughput or an end-to-end latency guarantee.

@@ -77,7 +77,7 @@ export async function startup() {
     else {
       const r = await getRoom(tx);
       for (const model of new Set([r.active, r.state.control.model]))
-        await ml.post("/score", { model, bank: "A" });
+        await ml.post("score", { model, bank: "A" });
     }
   }, true);
 }
@@ -85,7 +85,7 @@ async function refreshProfile(w: Workspace) {
   const b = w.banks.B,
     k = w.state.control;
   const feat = features(b.ledger, "X", "Y", k.clock, k.inputs).account;
-  const { data } = await ml.post<Scores>("/score", {
+  const { data } = await ml.post<Scores>("score", {
     model: k.model,
     bank: "B",
     accounts: [feat],
@@ -133,7 +133,7 @@ async function evaluate(w: Workspace, onward = false): Promise<Decision> {
   const b = w.banks[bank],
     at = onward ? 60000 : 0;
   const f = features(b.ledger, from, to, at, inputs);
-  const { data } = await ml.post<Scores>("/score", {
+  const { data } = await ml.post<Scores>("score", {
     bank,
     model: k.model,
     payments: [f.payment],
@@ -456,7 +456,7 @@ export async function change(tx: Tx, auth: Auth, version: number, cmd: Action) {
         "Release unavailable or below the validation gate",
         409,
       );
-      await ml.post("/score", { model: target.name, bank: "A" });
+      await ml.post("score", { model: target.name, bank: "A" });
       note = w.active + " → " + target.name + " · " + cmd.reason;
       w.previous = w.active;
       w.active = target.name;

@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { setTimeout as delay } from "node:timers/promises";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import express, {
@@ -9,6 +10,8 @@ import express, {
 import jwt from "jsonwebtoken";
 import { rateLimit } from "express-rate-limit";
 import { Server } from "socket.io";
+import { createAdapter } from "@socket.io/redis-adapter";
+import { Redis } from "ioredis";
 import { z } from "zod";
 import { isAxiosError } from "axios";
 import { type Role, action, roles, banks, type Scores } from "../shared/domain";
@@ -35,6 +38,17 @@ import { decide, DAY } from "./risk";
 const app = express(),
   server = createServer(app);
 const io = new Server(server, { serveClient: false, maxHttpBufferSize: 8192 });
+const socketClients: Redis[] = [];
+if (env.REDIS_URL) {
+  // Screens on different instances must receive the same invalidations
+  // and session revocations. Redis carries no dashboard snapshots.
+  const pub = new Redis(env.REDIS_URL);
+  const sub = pub.duplicate();
+  socketClients.push(pub, sub);
+  for (const client of socketClients)
+    client.on("error", () => logger.warn("Realtime Redis unavailable"));
+  io.adapter(createAdapter(pub, sub, { key: "sentrix:socket.io" }));
+}
 const hash = (key: string) => createHash("sha256").update(key).digest("hex");
 const role = z.enum(["host", ...roles]);
 const random = () => randomBytes(24).toString("hex");
@@ -82,6 +96,7 @@ function guarded<T>(
 }
 io.use(async (socket, next) => {
   try {
+    await ready;
     const a = identity(socket.handshake.auth.token);
     await transaction((tx) => verify(tx, a));
     socket.data.actor = a;
@@ -106,6 +121,7 @@ const refresh = () => {
   io.emit("workspace:changed");
 };
 app.disable("x-powered-by");
+if (env.hosted) app.set("trust proxy", 1);
 app.use(
   "/api",
   (req, res, next) => {
@@ -135,6 +151,10 @@ app.use(
     next();
   },
   express.json({ limit: "12kb" }),
+  async (_req, _res, next) => {
+    await ready;
+    next();
+  },
 );
 app.get("/api/health", async (_req, res) => {
   await transaction((tx) => tx.room.count());
@@ -282,7 +302,7 @@ app.get("/api/batch", async (_req, res) => {
     await Promise.all(
       banks.map(async (bank) => {
         const { data } = await ml.post<number[][]>(
-          "/batch",
+          "batch",
           { bank, model },
           { timeout: 25000 },
         );
@@ -319,7 +339,7 @@ app.get("/api/explore", async (req, res) => {
     return (await getRoom(tx)).state.control.model;
   });
   const { data } = await ml.post<Scores & { facts: number[][]; total: number }>(
-    "/explore",
+    "explore",
     { bank, model },
     { params: { page } },
   );
@@ -387,16 +407,47 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
             : "The operation could not be completed.",
   });
 });
-await setup();
-await startup();
-await transaction(setupGuided, true);
-const jobs = await background(refresh);
+// The two images can start in either order. Listen for hosted traffic
+// immediately, but hold API and socket access until the workspace is ready.
+let jobs: Awaited<ReturnType<typeof background>>;
+async function initialize() {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await setup();
+      break;
+    } catch (error) {
+      if (
+        !env.hosted ||
+        !isAxiosError(error) ||
+        attempt >= 6 ||
+        (error.response && error.response.status < 500)
+      )
+        throw error;
+      logger.warn("Waiting for the model service");
+      await delay(Math.min(1000 * 2 ** attempt, 5000));
+    }
+  }
+  await startup();
+  await transaction(setupGuided, true);
+  jobs = await background(refresh);
+  logger.info({ port: env.PORT }, "Sentrix ready");
+}
+const ready = initialize().catch((error) => {
+  // Never dump an Axios request with its private service header.
+  logger.error(
+    { code: error?.code, status: error?.response?.status },
+    "Workspace startup failed",
+  );
+  process.exit(1);
+});
+if (!env.hosted) await ready;
 server.listen(env.PORT, env.BIND, () =>
-  logger.info({ port: env.PORT }, "Sentrix ready"),
+  logger.info({ port: env.PORT }, "Sentrix listening"),
 );
 async function stop() {
   io.close();
-  await jobs.close();
+  await jobs?.close();
+  for (const client of socketClients) client.disconnect();
   await prisma.$disconnect();
   process.exit();
 }

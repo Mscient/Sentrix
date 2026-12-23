@@ -1,4 +1,5 @@
 import { Queue, Worker } from "bullmq";
+import { Redis } from "ioredis";
 import { type Edge, type Fit } from "../shared/domain";
 import {
   transaction,
@@ -15,11 +16,14 @@ import { examples } from "./workspace";
 import { detect } from "./risk";
 
 export async function background(refresh: () => void) {
-  const connection = {
-    host: env.REDIS_HOST,
-    port: env.REDIS_PORT,
-    maxRetriesPerRequest: null,
-  };
+  const connection = env.REDIS_URL
+    ? new Redis(env.REDIS_URL, { maxRetriesPerRequest: null })
+    : new Redis({
+        host: env.REDIS_HOST,
+        port: env.REDIS_PORT,
+        maxRetriesPerRequest: null,
+      });
+  connection.on("error", () => logger.warn("Redis unavailable"));
   const queue = new Queue("sentrix", { connection });
   const worker = new Worker(
     "sentrix",
@@ -54,7 +58,7 @@ export async function background(refresh: () => void) {
       refresh();
       if (!payload) return;
       const { data } = await ml.post<{ name: string; fit: Fit }>(
-        "/train",
+        "train",
         { id, examples: payload },
         { timeout: 240000 },
       );
@@ -148,13 +152,17 @@ export async function background(refresh: () => void) {
       busy = false;
     }
   }
-  const timer = setInterval(pump, 750);
+  // A container may have been suspended since the last write. Recover
+  // outstanding work immediately and deduplicate it by stable outbox ID.
+  void pump();
+  const timer = setInterval(pump, env.hosted ? 5000 : 750);
   return {
     pump,
     close: async () => {
       clearInterval(timer);
       await worker.close();
       await queue.close();
+      connection.disconnect();
     },
   };
 }

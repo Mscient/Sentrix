@@ -1,0 +1,14 @@
+.env*
+**/.env*
+**/.venv
+**/node_modules
+**/dist
+**/.sentrix
+**/__pycache__
+**/*.pyc
+**/*.joblib
+**/*.npz
+**/*.key
+**/*.pem
+*.log
+published-platform/

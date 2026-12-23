@@ -403,7 +403,7 @@ const token=sessionStorage.getItem('sx')
 if(join)void startSession({invite:join[1]})
 else if(!token)lock('',true)
 else{
- socket=io({auth:{token}})
+ socket=io({auth:{token},transports:['websocket']})
  socket.on('guided:changed',()=>{
   if(polling||busy)setTimeout(()=>read(),350)
   else read()
