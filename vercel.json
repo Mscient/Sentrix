@@ -4,7 +4,7 @@
     "app": {
       "root": ".",
       "runtime": "container",
-      "entrypoint": "Dockerfile",
+      "entrypoint": "Dockerfile.vercel",
       "bindings": [
         {
           "type": "service",
@@ -17,7 +17,7 @@
     "ml": {
       "root": "ml",
       "runtime": "container",
-      "entrypoint": "Dockerfile"
+      "entrypoint": "Dockerfile.vercel"
     }
   },
   "rewrites": [

@@ -34,6 +34,7 @@ services:
   ml:
     build:
       context: ./ml
+      dockerfile: Dockerfile.vercel
       target: ml
     environment:
       ML_KEY: ${ML_KEY:?Run node start.mjs}
@@ -54,6 +55,7 @@ services:
   app:
     build:
       context: .
+      dockerfile: Dockerfile.vercel
       target: app
     environment:
       DATABASE_URL: postgresql://sx_api:${SENTRIX_DB_PASSWORD}@db:5432/sentrix

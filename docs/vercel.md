@@ -14,7 +14,9 @@ Import [Mscient/Sentrix](https://github.com/Mscient/Sentrix) once. The [service 
 | Prisma Postgres integration | Skip. Sentrix requires custom PostgreSQL roles. |
 | Redis integration | Connect a dedicated, persistent Redis instance with a TCP URL, Pub/Sub and `noeviction`. |
 
-If the import still suggests Vite and Next.js, refresh the import from the commit containing `vercel.json`. It should list two container services.
+Use the grouped **Services** import for the repository root. Skip the **Import single project** buttons beside individual apps. Both services use `Dockerfile.vercel` so Vercel's framework detector gives the container priority. The archived npm and framework files end in `.reference` to keep them out of discovery.
+
+If a deployment reports `NEXT_NO_VERSION` or the import lists `published-platform`, check that the selected branch contains [the current configuration](../vercel.json) and that the root is the repository root. In **Settings → Build and Deployment**, clear any `next build` override and check the framework preset. Start a fresh import of `main` under a new name if the existing project is locked to Next.js. Copy the five environment variables to that project and connect its storage before deploying. Keep only one active deployment consuming a given production queue. Verify both services below before switching domains.
 
 | Service | Root | Access | Responsibility |
 | --- | --- | --- | --- |

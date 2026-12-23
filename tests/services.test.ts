@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runtimeConfig } from "../api/config";
 
@@ -24,9 +24,21 @@ test("only the dashboard and API container is publicly routed", () => {
     entrypoint: string;
   }[]) {
     assert.equal(runtime, "container");
+    assert.equal(entrypoint, "Dockerfile.vercel");
     const image = readFileSync(root + "/" + entrypoint, "utf8");
     assert.match(image, /ENV SENTRIX_HOSTED=1 PORT=80/);
     assert.doesNotMatch(image, /ML_SERVICE_URL/);
+  }
+});
+
+test("the version 3 reference is not discovered as a separate application", () => {
+  for (const file of [
+    "package.json",
+    "package-lock.json",
+    "next.config.ts",
+    "vite.config.ts",
+  ]) {
+    assert.equal(existsSync("published-platform/" + file), false);
   }
 });
 

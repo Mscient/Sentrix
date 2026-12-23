@@ -4,6 +4,10 @@
 
 This directory preserves the upstream renderer, worker, fixtures and tests for comparison. The notes below describe the original hosted reference. The [active application](../web/guided/boot.js) and [workspace API](../api/guided.ts) implement the combined experience. [View the original standalone snapshot](https://github.com/Mscient/Sentrix/tree/aa40ac470cedd7c7b2d8b531fa5d71a3a3a186c8/published-platform).
 
+## Reference files
+
+The npm manifest, lockfile and Next.js and Vite configuration files have a `.reference` suffix so repository scanners skip the old app. The contents are preserved. For standalone comparison, copy this directory outside the deployment checkout and remove the suffix from those four files in that copy. Run the active application with `node start.mjs` from the repository root.
+
 ## Original hosted version
 
 This synthetic demo follows UPI Guard Design A, revision 2. It connects a customer, one bank analyst and a Central Fraud Intelligence Service (CFIS) reviewer to the same simulated payment. Use fictional details only.
