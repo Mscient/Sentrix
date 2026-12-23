@@ -50,6 +50,8 @@ Set the five values below for the intended deployment environment. Keep the prov
 | `PRESENTER_KEY` | Private presenter sign-in key, at least 24 characters. Keep this for opening the dashboard. |
 | `ML_KEY` | Shared secret for the two services, at least 32 characters. Keep it stable across redeployments so previously trained releases can be verified. |
 
+For Supabase, use the Session pooler on port 5432 with the restricted `sx_api.<project-ref>` user and the host shown in the project's Connect dialog. The Express service trusts the supplied Supabase Root 2021 CA for pooler connections, with full certificate and hostname verification. The certificate is public and shipped in `api/certs`. No separate private certificate variable is needed.
+
 Generate the last three values locally with one PowerShell command. Copy them into Vercel privately.
 
 ```powershell

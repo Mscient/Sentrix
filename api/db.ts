@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { runtimeConfig } from "./config";
+import { databaseConnectionString, runtimeConfig } from "./config";
 import pino from "pino";
 import axios from "axios";
 import {
@@ -22,7 +22,9 @@ export const logger = pino({
   redact: ["password", "token", "req.headers.authorization"],
 });
 export const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
+  adapter: new PrismaPg({
+    connectionString: databaseConnectionString(env.DATABASE_URL),
+  }),
 });
 export const ml = axios.create({
   baseURL: env.mlBase,

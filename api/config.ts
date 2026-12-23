@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fileURLToPath } from "node:url";
 
 const url = z.url({ protocol: /^https?$/ });
 const redis = z.url({ protocol: /^rediss?$/ });
@@ -25,4 +26,19 @@ export function runtimeConfig(source: NodeJS.ProcessEnv) {
     config.ML_SERVICE_URL ??
     url.parse(source.ML_URL ?? "http://127.0.0.1:8010");
   return { ...config, hosted, mlBase: base.replace(/\/+$/, "") + "/" };
+}
+
+// The Supabase pooler uses a provider CA. Keep the trust scoped to this
+// database connection and verify both the certificate and the hostname.
+export function databaseConnectionString(connectionString: string) {
+  const connection = new URL(connectionString);
+  if (!connection.hostname.endsWith(".pooler.supabase.com"))
+    return connectionString;
+  connection.searchParams.delete("uselibpqcompat");
+  connection.searchParams.set("sslmode", "verify-full");
+  connection.searchParams.set(
+    "sslrootcert",
+    fileURLToPath(new URL("./certs/supabase-root-2021.crt", import.meta.url)),
+  );
+  return connection.toString();
 }
