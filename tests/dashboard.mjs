@@ -12,7 +12,7 @@ import * as replay from "../web/guided/first/replay.js";
 import * as lab from "../web/guided/views.js";
 assert.match(panels.login(), /Sign in to Sentrix/);
 assert.match(panels.login(), /Beyond Detection\. Into Prevention\./);
-assert.match(panels.login(), /Use the provided Presenter Key to sign in directly/);
+assert.match(panels.login(), /Use the provided Presenter Key from PPT to sign in directly/);
 assert.match(panels.login("", true), /placeholder="Enter the provided Presenter Key"/);
 assert.match(panels.brand, />Sentrix</);
 const views = { ...panels, ...investigate, ...analysis, ...replay, ...lab };

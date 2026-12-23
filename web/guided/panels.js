@@ -35,7 +35,7 @@ export function login(message='',enterKey=!!message){
  <p class="brand-tagline">Beyond Detection. Into Prevention.</p>
  <p>Follow a UPI payment from the customer’s phone to a bank decision and the shared fraud network.</p>
  <div class="choices-in">${[['Smartphone','User UPI','Send a payment or report a scam.'],['Landmark','Bank dashboard','Trace a decision and review a case.'],['Waypoints','CFIS dashboard','Investigate links across banks.']].map(([i,h,t])=>`<div class="row">${tile(i)}<div><b>${h}</b><p>${t}</p></div></div>`).join('')}</div>
- <p><strong>Use the provided Presenter Key to sign in directly, instead of manually retrieving the key from the generated .env.sentrix file.</strong></p>
+ <p><strong>Use the provided Presenter Key from PPT to sign in directly, instead of manually retrieving the key from the generated .env.sentrix file.</strong></p>
  ${enterKey?`<form id="signin-form">
  <label class="field">Presenter key<input type="password" name="key" autocomplete="current-password" placeholder="Enter the provided Presenter Key" required maxlength="256"></label>
  <button class="btn primary wide" type="submit">Open workspace ${icon('ArrowRight')}</button>
