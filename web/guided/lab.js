@@ -7,6 +7,28 @@ const route=()=>Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(
 const state={page:route(),run:new Simulation(),scenario:'refund',filter:'All',bank:'all',query:'',pageNo:0,frozen:null}
 let map,rows=new Map(),detail=new Map(),prior='',lastUpdate=-Infinity,lastMetric=-1,toastTimer,hovered=false,previous=null,modalKind='',lastJob=''
 const sheet=get('sheet')
+// Lab traffic is independent. The presenter can inspect the same model
+// pinned to the live payment without replacing the generated network.
+let unmountPlayback, resumeTraffic = false
+export function syncPlayback(snapshot){
+ const before=state.trained
+ state.trained=snapshot
+ if(modalKind==='trained' && before?.control.model!==snapshot?.control.model)sheet.close()
+ if(!!before!==!!snapshot)render()
+}
+async function playback(){
+ if(!state.trained||sheet.open)return
+ const {mountTool}=await import('../main')
+ if(!state.trained||sheet.open)return
+ resumeTraffic=state.run.playing
+ if(resumeTraffic)toggle()
+ openSheet('Trained model playback','<div id="trained-playback"></div>','trained')
+ sheet.classList.add('trained-playback')
+ unmountPlayback=mountTool(get('trained-playback'),{
+  tool:'batch',snapshot:state.trained,close:()=>sheet.close(),
+  submit:async()=>undefined
+ })
+}
 function tell(msg,actionable=false){
  const toast=get('toast')
  toast.textContent=msg
@@ -116,13 +138,21 @@ function navigate(){
 }
 window.addEventListener('hashchange',navigate)
 function openSheet(title,html,kind='',back=''){
+ sheet.setAttribute('aria-labelledby','modalTitle')
  modalKind=kind
  sheet.innerHTML=`<div class="sheet-head">${back?ib('Back',back,'ChevronLeft','quiet'):''}<h2 id="modalTitle">${title}</h2>${ib('Close','close','X','quiet')}</div><div class="sheet-body">${html}</div>`
  if(!sheet.open)sheet.showModal()
  sheet.scrollTop=0
 }
 sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.close()})
-sheet.addEventListener('close',()=>{modalKind='';detail.clear();updateFeed()})
+sheet.addEventListener('close',()=>{
+ unmountPlayback?.()
+ unmountPlayback=undefined
+ sheet.classList.remove('trained-playback')
+ if(resumeTraffic&&!state.run.playing)toggle()
+ resumeTraffic=false
+ modalKind='';detail.clear();updateFeed()
+})
 function historySheet(refresh=false){
  get('toast').classList.remove('show')
  const r=state.run
@@ -172,12 +202,13 @@ function toggle(){
 function action(cmd){
  const [op,v]=cmd.split(':'),r=state.run
  switch(op){
+ case 'trained':playback().catch(()=>tell('Playback could not load. Retry in a moment.'));return
  case 'play':toggle();return
  case 'close':sheet.close();return
  case 'options':openSheet('Configure simulation',settings(state));return
  case 'reset':openSheet('Reset this run?',`<p>Clear the ledgers, queued payments and scenario history and start over with the same configuration.</p><div class="exports">${btn('Reset and restart','confirm-reset','RotateCcw','main full')+btn('Cancel','close','','outline full')}</div>`);return
  case 'confirm-reset':sheet.close();fresh();tell('New run started');return
- case 'help':openSheet('How the lab works',`<p>Every payment is generated in this browser. The simulated switch routes posted funds between bank ledgers. There are no real bank connections or trained models.</p>
+ case 'help':openSheet('How the lab works',`<p>The network generates synthetic payments in this browser. The switch routes posted funds between simulated ledgers. Trained model playback runs the three banks’ models on held-out requests without changing those ledgers.</p>
  <h3>Try a refund scam</h3><p>Run the default scenario. Seven payments fund two collectors. Each sends more than 90% of its receipts to the same destination. The shared service (CFIS) identifies the link and alerts the payer bank.</p>
  <p>Open the scenario results, then select the student payment. A refund answer conflicts with sending ₹5,000, so the shared path stops the debit.</p>
  <h3>How to read the network</h3><p>Dots represent a sample of actual simulation events. Green transfers post. Amber requests wait for verification. Red requests stop or decline before reaching the switch. Purple links mark shared evidence.</p>

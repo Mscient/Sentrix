@@ -1,26 +1,8 @@
 # Sentrix · UPI Guard
 
-## Run the published UPI Guard platform
+One login opens the original UPI Guard workspace with live bank scoring, User UPI, Bank A/B/C, CFIS, investigations and the simulation lab. New rooms start with **Trained scores**. Each bank has a local payment model (T) and account model (M). All payments are synthetic.
 
-The [published platform source](published-platform/) contains the complete version 3 simulation, including its original sign-in page, server-side role checks, room service, migrations, replay engine and lab download. Only the site-specific hosting ID is omitted. The hosted deployment supplies ChatGPT sign-in. Local development uses the platform's simulated identity and a separate local database.
-
-Install Node.js 24 with npm. From the repository root run
-
-```sh
-node original.mjs
-```
-
-The first launch installs the locked dependencies, builds the worker and initializes the local database. Open the loopback URL printed by the terminal, normally [127.0.0.1:5173](http://127.0.0.1:5173). Choose **Open local preview** if prompted. All local sign-in options use test identities. Keep this development server on your computer. Stop it with Ctrl+C. Run the same command to return to the simulation.
-
-Select **Live simulation → Set up screens → Create three links** to open User UPI, Bank A and CFIS in separate tabs. Bank B and Bank C are available in the bank selector and as separate invitations. Try **On-time warning → Replay hidden fraud**, then use the customer tab to choose **Pay ₹5,000 → Receive a refund**. Follow the [two-minute walkthrough](published-platform/README.md) for the case queue, referrals, payment replay, scorecard and scale lab.
-
-This version uses scripted scores, just like the published simulation. For real model training and inference, launch the Sentrix application below. The two applications have separate sessions, access controls and databases.
-
-## Run Sentrix with trained scoring
-
-A synthetic three-bank fraud investigation lab. The Express application owns payments, authentication, case review, CFIS evidence, the decision policy and model releases. The private Python service supplies trained risk scores and explanations. All participants use the original UPI Guard dashboards. The presenter can switch the whole session between the reference replay and trained scoring.
-
-### Start the Docker services
+## Start Sentrix
 
 Install Node.js 24 and start Docker Desktop with Linux containers, or use Docker Engine with Compose v2. Extract the project, open a terminal in the folder containing `start.mjs` and run
 
@@ -33,27 +15,18 @@ node start.mjs
 3. Choose **Set up screens → Create three links**. If someone has already joined, use **Create missing links**. Open each link in its own tab. The links give separate views for User UPI, Bank A and CFIS. Create Bank B or C invitations when needed. Unused links expire after ten minutes. Claimed sessions last up to two hours. The presenter session lasts 24 hours.
 4. Run `node start.mjs --stop` to stop the application. The same startup command restarts it. PostgreSQL, Redis and the model directory have separate persistent volumes. Keep the volumes and their original credentials together.
 
-This edition uses a new Compose project called `sentrix-planned`. It does not migrate data from earlier installations. Stop any other application on port 8000 first. The default port is accessible only on the same computer. The invitation links will work in separate tabs or browser profiles on that computer.
+Existing Sentrix installations reuse the `sentrix-planned` Compose project, credentials and volumes. Keep your original `.env.sentrix` when updating. Data from the former local Worker preview stays separate and is never imported as training evidence. Stop any other application on port 8000 first. The default port is accessible only on the same computer. The invitation links will work in separate tabs or browser profiles on that computer.
 
 ```sh
 docker compose --env-file .env.sentrix ps
 docker compose --env-file .env.sentrix logs -f app ml
 ```
 
-## Original UPI Guard walkthrough
+The previous `node original.mjs` command and `npm start` now use this same launcher. No additional frontend or presenter account is required. On Windows, find the key in PowerShell with `Select-String -Path .env.sentrix -Pattern '^PRESENTER_KEY='`. Paste just the value into the sign-in form and keep it private.
 
-[Live simulation](http://127.0.0.1:8000/#present) opens the three linked screens and uses the original scenario scores. Use this mode to explain a specific decision to judges. Existing local installations can run `node start.mjs` again. Startup adds the guided table to the existing database without deleting the ledger or retraining the active release.
+## Trained walkthrough
 
-1. Choose **On-time warning → Replay hidden fraud**. Seven senders pay two collectors. X forwards ₹19,600 and Z forwards ₹11,400 to Y. CFIS identifies G-42. Pause, advance one event at a time or skip to the customer request.
-2. From **User UPI**, choose **Pay ₹5,000 → Receive a refund**. Transaction X-Ray shows the local score of 32, the shared warning and the mismatch between the refund answer and outgoing payment. Inspect the zero debit, zero credit and nine posted transfers. Report the suspected scam.
-3. In **Bank dashboard**, open A-017 from **Case queue** and read the **Decision trail**. Save a finding with fictional evidence. Ask Bank B for a review, switch banks and accept the request. Check which fields appear in the CFIS registry. Withdraw G-42 and verify that the earlier bank decision stays intact. Export the JSON trace before resetting.
-4. Repeat with **Delayed warning**. Compare the posted P-204 with the proposed P-205 debit from X. **Account review** explains the distinction between an account concern and a payment decision. Try **Busy canteen** and **CFIS off** as controls.
-5. Use **Payment replay** to compare V0–V3, timing and examples without changing the shared case. In **Scale lab**, configure the network, inject any of the seven scenarios, inspect a transaction, compare policies or export CSV and JSON. Its browser-generated traffic stays separate. The lab ZIP contains the original standalone simulator.
-6. Open **Controls & access → Access log** to inspect actions and reads. The original scorecard shows the study plan. Rehearsals and sample cases stay outside the training pipeline.
-
-## Use trained scoring on the same dashboards
-
-Open **Presenter → Use trained scores**. The header changes to **Trained scores** on the connected screens. Your role, invitations, current page and navigation stay in place. The server keeps the reference replay and the trained payment history separate. Select **Presenter → Use original replay** to return. The scoring choice is shared across this installation and returns to the original replay when the 24-hour demonstration room renews.
+Open [Live simulation](http://127.0.0.1:8000/#present). Look for **Trained scores** in the header. If a presenter explicitly switched this room into reference mode, choose **Presenter → Use trained scores**. The active run keeps the release it started with. The next run uses the selected release.
 
 All entry points, including `/live`, `/upi`, `/bank/B`, `/cfis`, `/scorecard`, `/models`, `/scale` and `/access`, open the same interface. Old invitations work until claimed, revoked or expired. The server checks each role before returning bank, customer or CFIS data.
 
@@ -64,7 +37,20 @@ All entry points, including `/live`, `/upi`, `/bank/B`, `/cfis`, `/scorecard`, `
 5. **Delayed warning** — pay again. The initial payment posts before the signal arrives. At 10:01:00 the indicator has expired. Inspect Bank B’s local account concern and separate verification decision on the proposed ₹4,900 onward debit. A payment label and a mule-account label are separate findings.
 6. **CFIS off** — repeat using local checks. Use **Inputs** to change amount, device, location, pending attempts and V0–V3 policy. Use **Export trace** to preserve the synthetic record.
 7. **Model releases → Trained releases** — close an eligible review, train a candidate and inspect sample counts and mean validation average precision. A candidate must pass the validation gate. Switching a release requires a reason. Start a new run to use it. Rollback switches the following run back to the previous release.
-8. **Presenter → Trained model playback** — play or inspect 16,667 held-out requests scored by the model pinned to the run. The slider controls playback speed. The lab compares pre-response actions using matched histories. No intent response is inferred and no money is posted. **Scorecard → Measured results** reports the frozen v1 and v2 evaluation including simulated responses and lower prevalence.
+8. **Scale lab → Trained model playback** — play or inspect 16,667 held-out requests scored by the model pinned to the run. The slider controls playback speed. The lab compares pre-response actions using matched histories. No intent response is inferred and no money is posted. **Scorecard → Measured results** reports the frozen v1 and v2 evaluation including simulated responses and lower prevalence.
+
+The **Scorecard** shows a frozen test period for Payments and Accounts. System shows counters and measured scoring time for this run. Candidates without a holdout report display the name of the baseline used for comparison. **Model releases** shows validation and training support for both model types. Rollback rehearsal is isolated. Use **Trained releases** to change the actual release.
+
+## Rehearse the published example
+
+Choose **Presenter → Use original replay** to reproduce the fixed example in the same session. This choice applies to all linked screens and survives a service restart for the lifetime of the room. Switching back resumes the trained run. Reference examples, test rollbacks and independent generated lab traffic never enter the trained ledger. A renewed 24-hour room defaults to trained scoring.
+
+1. Choose **On-time warning → Replay hidden fraud**. Seven senders pay two collectors. X forwards ₹19,600 and Z forwards ₹11,400 to Y. CFIS identifies G-42. Pause, advance one event at a time or skip to the customer request.
+2. From **User UPI**, choose **Pay ₹5,000 → Receive a refund**. Transaction X-Ray shows the local score of 32, the shared warning and the mismatch between the refund answer and outgoing payment. Inspect the zero debit, zero credit and nine posted transfers. Report the suspected scam.
+3. In **Bank dashboard**, open A-017 from **Case queue** and read the **Decision trail**. Save a finding with fictional evidence. Ask Bank B for a review, switch banks and accept the request. Check which fields appear in the CFIS registry. Withdraw G-42 and verify that the earlier bank decision stays intact. Export the JSON trace before resetting.
+4. Repeat with **Delayed warning**. Compare the posted P-204 with the proposed P-205 debit from X. **Account review** explains the distinction between an account concern and a payment decision. Try **Busy canteen** and **CFIS off** as controls.
+5. Use **Payment replay** to compare V0–V3, timing and examples without changing the shared case. In **Scale lab**, configure the network, inject any of the seven scenarios, inspect a transaction, compare policies or export CSV and JSON. Its browser-generated traffic stays separate. The lab ZIP contains the original standalone simulator.
+6. Open **Controls & access → Access log** to inspect actions and reads. The original scorecard shows the study plan. Rehearsals and sample cases stay outside the training pipeline.
 
 ## Architecture and source
 
@@ -98,7 +84,7 @@ npm test
 npm run dev:web
 ```
 
-Vite proxies `/api` and `/socket.io` to the Express process at port 8000. The production build includes Prisma client generation and a strict TypeScript check. The [dashboard test](tests/dashboard.mjs) checks the rendered HTML for 558 reference states, including all replay combinations and the network simulator, against the original version 3 output.
+Vite proxies `/api` and `/socket.io` to the Express process at port 8000. The production build includes Prisma client generation and a strict TypeScript check. The [original version 3 source](published-platform/) is retained for comparison and excluded from the Docker build. The [dashboard test](tests/dashboard.mjs) checks the rendered HTML for 558 reference states, including all replay combinations and the network simulator, against the original version 3 output.
 
 ### Native services without Docker
 
@@ -114,7 +100,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn ml.service:app --host 127.0.0.1 --port 8010
 ```
 
-In a second shell, load the same local environment and export `DATABASE_URL` again. Run `npm ci --ignore-scripts`, `npm run build` and `npm start`. Use `npm run dev:api` for watch mode. Redis defaults to `127.0.0.1:6379`. Optional overrides include `REDIS_HOST`, `REDIS_PORT`, `ML_URL` and `SENTRIX_HOME`. Never point this bootstrap at an existing bank database.
+In a second shell, load the same local environment and export `DATABASE_URL` again. Run `npm ci --ignore-scripts`, `npm run build` and `npm run start:api`. Use `npm run dev:api` for watch mode. Redis defaults to `127.0.0.1:6379`. Optional overrides include `REDIS_HOST`, `REDIS_PORT`, `ML_URL` and `SENTRIX_HOME`. Never point this bootstrap at an existing bank database.
 
 ### Integration checks
 

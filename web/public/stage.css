@@ -6,3 +6,6 @@ nav a.judge{color:var(--teal)}
 @media(max-width:630px){.header .brand span{display:none}}
 @media(max-width:420px){.header nav{gap:5px}.header nav a{font-size:.785rem;padding-inline:0}.header .btn#connect{font-size:.82rem;gap:5px;padding:8px;min-height:35px}}
 @media(max-width:356px){.header .btn#connect svg{display:none}.header nav a{font-size:.72rem}.header .brand{font-size:1.02rem}}
+
+dialog.trained-playback{width:min(1040px,100vw);overflow:auto}
+dialog.trained-playback .sheet-body{padding:clamp(10px,2vw,24px)}

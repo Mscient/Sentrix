@@ -6,13 +6,15 @@ import {
   Fault,
   json,
   getRoom,
+  report,
   type Auth,
   type Tx,
   type Room,
 } from "./db";
 import { freshRoom, project, transition } from "./guided/room.mjs";
 
-import { action, defaults, type Action } from "../shared/domain";
+import { evaluation } from "./evaluation";
+import { action, defaults, type Action, type Fit } from "../shared/domain";
 import { change, view, authorise } from "./workspace";
 import { dashboard, trainedId, type Demo } from "./dashboard";
 import { findings } from "./guided/fixtures.js";
@@ -136,6 +138,11 @@ export async function setupGuided(tx: Tx) {
     "id" INTEGER PRIMARY KEY, "room" TEXT NOT NULL, "version" INTEGER NOT NULL,
     "expires" TIMESTAMP(3) NOT NULL, "state" JSONB NOT NULL
   )`;
+  // Old default rooms have no source flag. Upgrade them once and keep
+  // explicit presenter choices, invitations, and both event histories.
+  await tx.$executeRaw`UPDATE sx_control."Guided"
+    SET "state" = jsonb_set("state", '{trained}', 'true'), "version" = "version" + 1
+    WHERE NOT ("state" ? 'trained')`;
 }
 
 export async function guided(
@@ -156,7 +163,7 @@ export async function guided(
       room: randomUUID(),
       version: 1,
       expires: new Date(now + 86400000),
-      state: json(freshRoom()),
+      state: json({ ...freshRoom(), trained: true }),
     };
     row = await tx.guided.upsert({
       where,
@@ -194,6 +201,9 @@ export async function guided(
       } else {
         try {
           data = transition(data, a.role, op, body, actor, now);
+          // A reference reset constructs a new scenario. Keep its source
+          // explicit so a later service restart does not switch it.
+          data.trained = !!room;
         } catch (e) {
           if (
             e instanceof Error &&
@@ -214,6 +224,18 @@ export async function guided(
   const trained = room ? await view(tx, a) : undefined;
   const values =
     trained && room ? dashboard(trained, room, data) : project(data, a.role);
+  if (trained?.control && a.role === "host") {
+    const name = trained.active!;
+    const fit =
+      report.models[name] ??
+      ((
+        await tx.release.findUniqueOrThrow({
+          where: { name },
+          select: { fit: true },
+        })
+      ).fit as unknown as Fit);
+    Object.assign(values, { evaluation: evaluation(trained, report, fit) });
+  }
   const detail =
     op === "read"
       ? "Read " + screen

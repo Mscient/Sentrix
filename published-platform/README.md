@@ -1,4 +1,10 @@
-# UPI Guard • Combined simulation
+# UPI Guard · Version 3 reference
+
+**Run [Sentrix from the repository root](../README.md)** with `node start.mjs`. All local workspace launch commands share the same Node, PostgreSQL, Redis and FastAPI services on port 8000. The local sign-in uses the presenter key or a one-use invitation. To see the exact scripted examples below, select **Presenter → Use original replay**.
+
+This directory preserves the upstream renderer, worker, fixtures and tests for comparison. The notes below describe the original hosted reference. The [active application](../web/guided/boot.js) and [workspace API](../api/guided.ts) implement the combined experience. [View the original standalone snapshot](https://github.com/Mscient/Sentrix/tree/aa40ac470cedd7c7b2d8b531fa5d71a3a3a186c8/published-platform).
+
+## Original hosted version
 
 This synthetic demo follows UPI Guard Design A, revision 2. It connects a customer, one bank analyst and a Central Fraud Intelligence Service (CFIS) reviewer to the same simulated payment. Use fictional details only.
 
@@ -19,22 +25,3 @@ The hosted sign-in gateway supplies a site-scoped identity. The worker validates
 Unclaimed invitations last 10 minutes. First sign-in binds each invitation to one identity for up to two hours. The presenter can revoke access. A workspace lasts 24 hours. Expired data is inaccessible and cleaned up on new room creation. The access log lists recent snapshots and actions. A review keeps up to eight previous revisions per case. Only reviewed categories and scoped tokens enter the run-specific CFIS registry, with expiry bounded by the room. Earlier posting decisions stay fixed. A reset starts a new example.
 
 The hosted worker uses D1 to hold simulation state, memberships and audit records. The frontend never receives raw bank records for another participant role. The domain simulator reconstructs scripted events from accepted actions and projects the permitted view. This prototype uses scripted scores, an illustrative signature marker and logical boundaries. It does not implement the proposed FastAPI, separate PostgreSQL roles, trained models, real service signatures or actual UPI payments. No PIN, OTP, real account details or personal evidence should be entered. A browser load test cannot establish production throughput.
-
-## Development
-
-Use Node 24, npm and Python 3. The source package includes the application, simulated engine, worker, migrations, fixtures, tests and local assets. It excludes hosted credentials, identity, database contents and dependencies.
-
-Run the following commands from the project root in a trusted local development environment. Apply each migration once to an empty local database.
-
-```sh
-npm ci
-npm test
-npm run build
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_flippant_senator_kelly.sql
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_third_the_hand.sql
-npm run dev
-```
-
-Local preview supports a development-only simulation identity. Keep it on loopback. Real sign-in requires the hosted authentication gateway. Never trust arbitrary browser-supplied identity headers on a self-hosted server. Replace the gateway integration with trusted server-side identity verification before any independent deployment.
-
-The combined workspace uses public/boot.js, public/panels.js and public/first/. The simulation rules are in core/ and the independent load demo uses the matching public/engine.js. Keep the engines identical. The scoped route is app/api/workspace/route.ts. Run npm run bundle to rebuild the source ZIP. Licences for the local fonts, Lucide and QR implementation are in public/assets/.

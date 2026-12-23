@@ -32,6 +32,10 @@ for (const role of ["customer", "bankA", "bankB", "bankC", "cfis"]) {
 const { customer, bankA, bankB, bankC, cfis } = seats;
 const read = (who = host) => request("workspace", who, { op: "read" });
 let snap = await read();
+if (process.env.EXPECT_TRAINED) {
+  assert.ok(snap.trained, "The first workspace must use trained scoring");
+  assert.equal(snap.trained.control.model, trained.control.model);
+}
 if (snap.trained)
   snap = await request("workspace", host, {
     op: "source",
@@ -138,6 +142,31 @@ const prior = command("pay");
 await act(host, "source", { trained: true });
 await request("workspace", customer, prior, 409);
 assert.equal((await read(bankA)).trained.role, "bankA");
+const benchmark = await request("benchmark", host);
+const evaluation = snap.values.evaluation;
+assert.equal(
+  evaluation.payments.n,
+  benchmark.tests[evaluation.benchmark].variants[3].n,
+);
+assert.deepEqual(
+  evaluation.payments,
+  benchmark.tests[evaluation.benchmark].variants[3],
+);
+assert.equal(
+  evaluation.accounts.found,
+  Object.values(benchmark.tests[evaluation.benchmark].accounts).reduce(
+    (sum, row) => sum + row.found,
+    0,
+  ),
+);
+const currentRelease = evaluation.releases.find(
+  (r) => r.name === snap.trained.active,
+);
+assert.ok(currentRelease.T.total > 0 && currentRelease.M.total > 0);
+for (const role of Object.values(seats)) {
+  assert.ok(!("evaluation" in (await read(role)).values));
+  await request("benchmark", role, undefined, 403);
+}
 assert(!("network" in (await read(bankA)).trained));
 assert(!("banks" in (await read(cfis)).trained));
 assert(!("banks" in (await read(customer)).trained));
@@ -167,6 +196,13 @@ assert.equal(
   (await request("state", bankA)).banks.A.decisions.at(-1).T.score,
 );
 assert.equal(current.queue[0].id, "A-017");
+const scored = await read();
+assert.equal(scored.values.evaluation.run.decisions, 1);
+assert.equal(
+  scored.values.evaluation.run.maxMs,
+  scored.trained.banks.A.decisions[0].ms,
+);
+assert.equal(scored.values.evaluation.run.posts, 9);
 await request(
   "workspace",
   bankA,
@@ -210,6 +246,11 @@ assert(
   (await request("admin", host)).audit.some((row) =>
     row.verb.includes("Review A-017"),
   ),
+);
+await act(host, "source", { trained: true });
+assert.equal(snap.trained.control.inputs.kind, "timely");
+console.log(
+  "PASS trained workspace, measured scorecard, active release and presenter-only summaries.",
 );
 await request("logout", host, {});
 console.log(

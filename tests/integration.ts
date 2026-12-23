@@ -4,6 +4,43 @@ import { io } from "socket.io-client";
 
 import { type State, type Action, defaults } from "../shared/domain";
 import { prisma, transaction, scope } from "../api/db";
+import { setupGuided } from "../api/guided";
+
+// Simulate an upgrade inside a transaction that always rolls back. The
+// assertions cover both old defaults and an explicit rehearsal selection.
+const rollback = new Error("end of upgrade fixture");
+await assert.rejects(
+  transaction(async (tx) => {
+    const where = { id: 1 };
+    const fixture = {
+      room: "compatibility-check",
+      version: 41,
+      expires: new Date(Date.now() + 60000),
+      state: { n: 3, events: ["prepare", "pay"] },
+    };
+    await tx.guided.upsert({
+      where,
+      create: { ...where, ...fixture },
+      update: fixture,
+    });
+    await setupGuided(tx);
+    const migrated = await tx.guided.findUniqueOrThrow({ where });
+    assert.equal(migrated.version, 42);
+    assert.equal(migrated.room, fixture.room);
+    assert.deepEqual(migrated.state, { ...fixture.state, trained: true });
+    const replay = { ...fixture.state, trained: false };
+    await tx.guided.update({ where, data: { state: replay } });
+    await setupGuided(tx);
+    const preserved = await tx.guided.findUniqueOrThrow({ where });
+    assert.equal(preserved.version, 42);
+    assert.deepEqual(preserved.state, replay);
+    throw rollback;
+  }, true),
+  (e) => e === rollback,
+);
+console.log(
+  "PASS upgrade preserves replay history, chosen source and room identity",
+);
 const root = "http://127.0.0.1:" + (process.env.PORT || 8000);
 const client = (token?: string) =>
   axios.create({

@@ -9,7 +9,8 @@
   "scripts": {
     "generate": "prisma generate",
     "build": "npm run generate && tsc --noEmit && vite build",
-    "start": "node --import tsx api/index.ts",
+    "start": "node start.mjs",
+    "start:api": "node --import tsx api/index.ts",
     "dev:web": "vite",
     "dev:api": "node --watch --import tsx api/index.ts",
     "test": "node --import tsx --test tests/risk.test.ts tests/guided.mjs tests/dashboard.mjs",

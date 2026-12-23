@@ -18,7 +18,7 @@ if(join){
  sessionStorage.removeItem('sx')
  history.replaceState(null,'',location.pathname)
 }
-let socket,disposeTool
+let socket,disposeTool,syncPlayback
 function unmount(){
  disposeTool?.()
  disposeTool=undefined
@@ -87,7 +87,7 @@ function update(snapshot){
  if(switched){run=false;sheet.close();clearFilters();s.caseId=null}
  if(k&&(switched||state?.values.control?.number!==k.number)){s.bank='Bank '+k.owner;s.caseId=null;s.selected=null;s.bucket='Open'}
  if(!state&&root.dataset.initialBank)s.bank='Bank '+root.dataset.initialBank
- state=snapshot;s.trained=state.trained;s.host=state.role==='host'
+ state=snapshot;s.trained=state.trained;s.evaluation=state.values.evaluation;s.host=state.role==='host'
  if(state.role.startsWith('bank'))s.bank='Bank '+state.role.at(-1)
  if(!k?.auto)run=false
  const b=selected()
@@ -146,9 +146,17 @@ async function read(full=false){
    state=snap;labOpen=true
    for(const el of document.querySelectorAll('link[rel="stylesheet"]'))el.disabled=true
    await Promise.all(['lab','stage'].map(n=>new Promise(resolve=>{const el=document.createElement('link');el.rel='stylesheet';el.href='/'+n+'.css';el.onload=resolve;document.head.appendChild(el)})))
-   await import('./lab.js');return
+   const module=await import('./lab.js')
+   syncPlayback=module.syncPlayback
+   syncPlayback(state.trained)
+   return
   }
-  if(labOpen)return
+  if(labOpen){
+   if(!snap.unchanged&&snap.room===state.room&&snap.version>=state.version){
+    state=snap;syncPlayback?.(snap.trained)
+   }else if(!snap.unchanged&&snap.room!==state.room)location.reload()
+   return
+  }
   update(snap)
  }catch(e){if(locked)return;if(!state||Date.now()-lastSuccess>20000)lock('Connection interrupted. Reconnect to resume the session.');else say('Sync interrupted. Retrying…')}
  finally{polling=false}

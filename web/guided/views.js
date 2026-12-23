@@ -11,7 +11,7 @@ export function header(s){
  </div></header>
  <main class="wrap"><div class="title"><div class="summary"><div class="line"><h1>${({network:'Network simulation',transactions:'Transactions',compare:'Detection comparison'})[s.page]}</h1><span id="runstate">${badge(r.playing?'Running':'Paused')}</span></div>
  <div class="meta">${r.count} banks <i></i> ${num(r.accounts)} accounts <i></i> <span id="simtime">${time(r.time)}</span> IST</div></div>
- <div class="tools">${ib('Reset simulation','reset','RotateCcw','outline')+btn('Configure','options','SlidersHorizontal','outline')+btn(r.playing?'Pause':'Resume','play',r.playing?'Pause':'Play','main','id="pause"')}</div></div>
+ <div class="tools">${s.trained?btn('Trained model playback','trained','Play','outline'):''}${ib('Reset simulation','reset','RotateCcw','outline')+btn('Configure','options','SlidersHorizontal','outline')+btn(r.playing?'Pause':'Resume','play',r.playing?'Pause':'Play','main','id="pause"')}</div></div>
  <div id="notice"></div>
  <div id="workspace">`
 }
